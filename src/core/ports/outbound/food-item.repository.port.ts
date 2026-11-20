@@ -7,6 +7,8 @@ export interface FoodItemRepositoryPort {
   save(item: FoodItem): Promise<FoodItem>;
   findById(id: string, userId: string): Promise<FoodItem | null>;
   findAll(userId: string, filter?: FoodItemFilter, sort?: FoodItemSortInput): Promise<FoodItem[]>;
+  /** Active items of the user with bestBefore <= before (inclusive), ordered by bestBefore then id. */
+  findExpiringBefore(userId: string, before: Date): Promise<FoodItem[]>;
   findAllPaginated(
     userId: string,
     filter: FoodItemFilter,
@@ -25,7 +27,18 @@ export interface FoodItemRepositoryPort {
     location: Location,
     excludeId?: string,
   ): Promise<FoodItem | null>;
-  update(id: string, userId: string, input: UpdateFoodItemInput): Promise<FoodItem | null>;
+  /**
+   * When `expectedVersion` is given the write only applies if the item's
+   * current version matches (compare-and-set, atomic with the write);
+   * otherwise throws `PreconditionFailedError`. Returns null if the active
+   * item does not exist. Every mutation increments `version`.
+   */
+  update(
+    id: string,
+    userId: string,
+    input: UpdateFoodItemInput,
+    expectedVersion?: number,
+  ): Promise<FoodItem | null>;
   /**
    * Marks an active item as disposed (consumed/discarded) rather than
    * deleting it. Returns null if the item doesn't exist, belongs to another

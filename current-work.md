@@ -265,48 +265,46 @@ Suggested order: quick wins first, then layout, then skeletons, then inventory, 
 
 ---
 
-## Tier 5: Architecture, hardening and test health
+## Tier 5: Architecture, hardening and test health — items 33-38 DONE
 
-### 33. Test gaps and a shared repository contract suite (M)
-- Sources: BE 25, 26, 27.
-- Add tests for:
-  - `config.ts`
-  - the auth middleware's header edge cases
-  - the shopping-summary and expiry-alert services
-  - the user SQLite repository (confirm whether it exists)
-- Extract a `runFoodItemRepositoryContract` suite and run it against both repositories. This prevents the divergence in item 5.
-- Use fake timers consistently. Consider an OpenAPI snapshot test, since `schema.d.ts` is regenerated manually.
-- Confirm coverage with `npm run test:coverage` first.
+### Status: items 33-38 done (planned, implemented in dependency waves 35 → 34/36/37 → 38 → 33, reviewed, fixed twice, re-verified; no HIGH findings)
+- Final state: root typecheck/lint/build clean, 729 backend tests pass (3 consecutive runs), coverage 98.9% statements / 94.3% branches. Web typecheck/lint/build clean, 148 tests pass, e2e 6/6 (desktop + mobile with axe). Web `format:check` fails only on the known pre-existing `web/README.md` (`web/test-results/.last-run.json` is gitignored/clean now). Runtime smoke test on the built server passed: SQLite (register/login, 409 `DUPLICATE_ITEM`/`EMAIL_TAKEN`, ETag/304, stale `If-Match` 412, consume/dispose/restore version bumps, restart on the same DB) and `DB_PATH=:memory:` (duplicate add and rename collision both 409); SIGTERM exit 0. Earlier runtime checks: migrations 013/015 idempotent and re-applied after dropping them, safe/unsafe `X-Request-Id`, login limiter 429, production `CORS_ORIGIN` startup failure, `DOCS_ENABLED=false`.
+- Not run: coverage after the final round (last figures above are from the Stage 5 tester, before the last fix), e2e after the last round (ran after Stage 4, not after the ASCII-lowercase/test-setup change), non-Chromium browsers, a real multi-replica deployment.
+- Key decisions:
+  - 33: shared `runFoodItemRepositoryContract` / `runUserRepositoryContract` (non-`.test.ts` helpers in `persistence/__tests__/contracts/`) run on both adapters; `Date`-only fake timers in service/repo/middleware tests; OpenAPI inline snapshot is a path+method projection only.
+  - 34: flat `error` string kept, plus `code`, `requestId` and sanitised `details` (`{path, message}` only, capped at 50); `ErrorCode` catalogue; `sendError()` is the only writer; `requestId()` middleware accepts a safe `X-Request-Id` (`/^[A-Za-z0-9._-]{8,128}$/`) else a UUID; unknown routes are 404 `ROUTE_NOT_FOUND`.
+  - 35: `asyncHandler` (stay on Express 4), `getUserId(req)`, `AppDependencies` object, errors only in `core/domain/errors.ts`, `ping()` replaces `getConnection()`, `SHOPPING_EXPIRING_WITHIN_DAYS` (default 3).
+  - 36: register passwords max 72 bytes (login max 1024), `BCRYPT_COST` (default 12, 4 under test), per-IP+email failed-login limiter (`LOGIN_RATE_LIMIT_MAX`), no persistent store (in-memory per instance, `store?` hook), production startup fails without `CORS_ORIGIN`, `DOCS_ENABLED` (default true), registration 409 enumeration documented as an accepted trade-off.
+  - 37: `openDatabase()` pragmas (`busy_timeout`, WAL, `synchronous=NORMAL`, `foreign_keys=ON`), migration 013 partial index, `findExpiringBefore`; shared connection and FK on `food_items.user_id` deliberately NOT done.
+  - 38: migration 015 `version` column; `If-Match` optional and only on PATCH (weak/malformed → 400, stale → 412, atomic in the repo UPDATE); ETag + `If-None-Match` 304 on GET item; `no-store` on `/api/v1`; 428 code defined but unused.
+  - Review fixes: in-memory user repo rejects duplicate emails and in-memory food repo enforces the unique active (user, name, location) rule, both with ASCII-only lowercasing to match SQLite `lower()`; SQLite user repo pre-checks `lower(email)` (no migration).
+  - Test flake root cause (test-only fix): on macOS supertest's `listen(0)` could land on a port where another local process (opencode, Ollama) listens on 127.0.0.1, so that process answered. `src/test-setup/loopback-listen.ts` (vitest `setupFiles`) skips ports already in use; it uses a one-off `lsof` snapshot, so a listener that starts mid-run is not covered.
+- Deploy notes: migrations 013 and 015 run automatically (014 is intentionally unused). New env vars: `SHOPPING_EXPIRING_WITHIN_DAYS`, `BCRYPT_COST`, `LOGIN_RATE_LIMIT_MAX`, `DOCS_ENABLED`. With `NODE_ENV=production` `CORS_ORIGIN` is now required (docker-compose passes a default). Error bodies gain `code`/`requestId`, items gain `version`, unknown routes return a JSON 404, `/api/v1` responses are `no-store`. `web/src/api/schema.d.ts` was regenerated (large diff because earlier tiers were never reflected in it); rebuild the web image. Behind a proxy set `TRUST_PROXY` so the login limiter sees real IPs.
 
-### 34. Structured error responses (M)
-- Source: BE 22.
-- Stable `code` fields (for example `DUPLICATE_ITEM`), a request/correlation ID, and no raw Zod `details`. This overlaps with the deferred correlation-ID item.
+### Follow-ups from review (not yet done)
+- MEDIUM: web client does not send `If-Match` on edit; undo must send the version from the first PATCH; show a refresh prompt on 412.
+- MEDIUM: only PATCH honours `If-Match` (consume/dispose/restore bump the version but are unguarded); 412 carries no `ETag`.
+- MEDIUM: the login limiter is per IP + email only (no global per-email cap); `AuthService.register` still does its own `findByEmail` pre-check.
+- LOW: `FoodItemService.updateItem` duplicates the version check before the repo's atomic compare (extra read); add a `lower(email)` unique index migration (014 is free); the CLI `assign-orphans` should be checked for `busy_timeout` after future changes; `/health/ready` 503 body is a health body, not the error envelope; bcrypt hashes at the old cost 10 differ in timing from the dummy hash (enumeration is already accepted); OpenAPI `ErrorResponse.requestId` is marked required though `sendError` omits it without the middleware; in-memory `save` shares `Date` references with the caller; SQLite `update` can report 404 instead of 412 if the item is disposed between UPDATE and the follow-up SELECT.
+- Housekeeping: scratch files from agents remain outside the repo (`.../T/opencode/tier5-smoke/`, `.../T/opencode/smoke.sh`, plus earlier `t`, `final`, `smoke.db`/`smoke.log`); `.opencode/` is untracked and probably should be gitignored; `current-work.md` items 6, 7, 14-17 and 19 of the backend review were never ticked in `next-steps.md`.
 
-### 35. Refactors (S each)
-- Source: BE 6, 7, 14, 15, 16, 17, 19.
-- Move `ConflictError` and `NotFoundError` to `core/domain/errors.ts`.
-- Replace `user_id ?? ''` with an explicit invariant.
-- Change `createApp` and the router to take a dependency object.
-- Add an `asyncHandler` wrapper, or move to Express 5.
-- Add a `getUserId(req)` helper instead of `req.userId!`.
-- Add `ping()` to the repository instead of exposing `getConnection()`.
-- Make the shopping-summary threshold (hard-coded at 3 days) configurable.
+### 33. Test gaps and a shared repository contract suite (M) — DONE
+- Sources: BE 25, 26, 27. Shared contracts for both food-item and user repositories, auth-middleware header tests, shopping-summary and expiry-alert service tests, extra `config.ts` cases, `ping()` test, OpenAPI path+method snapshot, coverage exclude for `__tests__`.
 
-### 36. Auth and rate-limit hardening (M)
-- Sources: BE 10, 12, 13, HEALTH 5.
-- Per-account (IP plus email) login limiting, and a persistent rate-limit store if running multi-instance.
-- Password policy: bcrypt truncates at 72 bytes, so `max(200)` is misleading. Make the bcrypt cost configurable.
-- Fail startup on `CORS_ORIGIN` unset in production, and optionally gate `/api/docs`.
-- Registration email enumeration via 409: document it as an accepted trade-off, or add email verification (M).
+### 34. Structured error responses (M) — DONE
+- Source: BE 22. Stable `code`, `requestId` (also closes the deferred correlation-ID item), sanitised `details`.
 
-### 37. SQLite tuning and indexes (S to M)
-- Source: BE 18, 30.
-- Add `busy_timeout`, `foreign_keys = ON` and `synchronous = NORMAL`. Consider one shared connection.
-- Add a `(user_id, best_before)` index and a `findExpiringBefore` repository method. `food_items.user_id` has no FK.
+### 35. Refactors (S each) — DONE
+- Source: BE 6, 7, 14, 15, 16, 17, 19. All seven refactors done, plus the shared duplicate-message helpers and the `isUniqueViolation` PRIMARYKEY fix from Tier 1 follow-ups.
 
-### 38. Optimistic concurrency and caching headers (M)
-- Source: BE 20, 24.
-- ETag/`If-Match` for concurrent edits, and `Cache-Control: no-store` on authenticated responses.
+### 36. Auth and rate-limit hardening (M) — DONE
+- Sources: BE 10, 12, 13, HEALTH 5. Persistent rate-limit store and email verification deliberately not built (documented).
+
+### 37. SQLite tuning and indexes (S to M) — DONE
+- Source: BE 18, 30. Shared connection and `user_id` FK deferred by decision (see developer guide).
+
+### 38. Optimistic concurrency and caching headers (M) — DONE
+- Source: BE 20, 24. See status block and follow-ups above.
 
 ---
 

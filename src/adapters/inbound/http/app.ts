@@ -3,47 +3,32 @@ import cors from 'cors';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import { createRouter } from './router.js';
-import { errorHandler } from './error-handler.js';
+import { errorHandler, notFoundHandler } from './error-handler.js';
+import { requestId } from './middleware/request-id.middleware.js';
 import { requestLogger } from './request-logger.middleware.js';
 import { createGeneralRateLimiter } from './middleware/rate-limit.middleware.js';
-import { FoodItemController } from './food-item.controller.js';
-import { ExpiryAlertController } from './expiry-alert.controller.js';
-import { RecipeController } from './recipe.controller.js';
-import { ShoppingSummaryController } from './shopping-summary.controller.js';
-import { DisposalHistoryController } from './disposal-history.controller.js';
-import { AuthController } from './auth.controller.js';
-import { ShelfLifeController } from './shelf-life.controller.js';
-import { ExportController } from './export.controller.js';
-import { ShoppingListController } from './shopping-list.controller.js';
-import { SettingsController } from './settings.controller.js';
-import { FavoriteRecipeController } from './favorite-recipe.controller.js';
+import { noStore } from './middleware/no-store.middleware.js';
 import { generateOpenApiDocument } from './openapi/spec.js';
-import { AuthServicePort } from '../../../core/ports/inbound/auth.port.js';
-import { HealthCheckPort } from '../../../core/ports/outbound/health-check.port.js';
+import { AppDependencies } from './dependencies.js';
+import { asyncHandler } from './async-handler.js';
 import { config } from '../../../config.js';
 
-export function createApp(
-  foodItemController: FoodItemController,
-  expiryAlertController: ExpiryAlertController,
-  recipeController: RecipeController,
-  shoppingSummaryController: ShoppingSummaryController,
-  authController: AuthController,
-  authService: AuthServicePort,
-  healthCheckPort: HealthCheckPort,
-  disposalHistoryController: DisposalHistoryController,
-  shelfLifeController: ShelfLifeController,
-  exportController: ExportController,
-  shoppingListController: ShoppingListController,
-  settingsController: SettingsController,
-  favoriteRecipeController: FavoriteRecipeController,
-): Application {
+export function createApp(deps: AppDependencies): Application {
   const app = express();
 
   app.set('trust proxy', config.trustProxy);
+  app.set('etag', false);
+  app.use(requestId());
 
   const corsOrigin: string | string[] =
     config.corsOrigin === '*' ? '*' : config.corsOrigin.split(',').map((o) => o.trim());
-  app.use(cors({ origin: corsOrigin }));
+  app.use(
+    cors({
+      origin: corsOrigin,
+      exposedHeaders: ['X-Request-Id', 'ETag'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'If-Match', 'If-None-Match', 'X-Request-Id'],
+    }),
+  );
 
   app.use(helmet());
   app.use(requestLogger);
@@ -53,18 +38,9 @@ export function createApp(
     res.json({ status: 'ok', service: 'myfood-service', timestamp: new Date().toISOString() });
   });
 
-  app.get('/health/ready', async (_req, res) => {
-    let ready: boolean;
-    try {
-      ready = await healthCheckPort.checkReadiness();
-    } catch {
-      // Defensive: checkReadiness() implementations are expected to catch
-      // their own failures and resolve `false`, but Express 4 does not
-      // automatically handle rejected promises in async route handlers —
-      // an unhandled rejection here could crash the process. Treat any
-      // unexpected throw as "not ready" rather than letting it propagate.
-      ready = false;
-    }
+  app.get('/health/ready', asyncHandler(async (_req, res) => {
+    // An unexpected throw from the check counts as "not ready", not a 500.
+    const ready = await deps.healthCheck.checkReadiness().catch(() => false);
     if (!ready) {
       res.status(503).json({
         status: 'error',
@@ -74,35 +50,25 @@ export function createApp(
       return;
     }
     res.json({ status: 'ok', service: 'myfood-service', timestamp: new Date().toISOString() });
-  });
+  }));
 
-  app.use('/api/v1', createGeneralRateLimiter(), createRouter(
-    foodItemController,
-    expiryAlertController,
-    recipeController,
-    shoppingSummaryController,
-    authController,
-    authService,
-    disposalHistoryController,
-    shelfLifeController,
-    exportController,
-    shoppingListController,
-    settingsController,
-    favoriteRecipeController,
-  ));
+  app.use('/api/v1', noStore(), createGeneralRateLimiter(), createRouter(deps));
 
-  app.get('/api/docs.json', createGeneralRateLimiter(), (_req, res) => {
-    res.json(generateOpenApiDocument());
-  });
-  app.use(
-    '/api/docs',
-    createGeneralRateLimiter(),
-    swaggerUi.serve,
-    swaggerUi.setup(undefined, {
-      swaggerOptions: { url: '/api/docs.json' },
-    }),
-  );
+  if (config.docsEnabled) {
+    app.get('/api/docs.json', createGeneralRateLimiter(), (_req, res) => {
+      res.json(generateOpenApiDocument());
+    });
+    app.use(
+      '/api/docs',
+      createGeneralRateLimiter(),
+      swaggerUi.serve,
+      swaggerUi.setup(undefined, {
+        swaggerOptions: { url: '/api/docs.json' },
+      }),
+    );
+  }
 
+  app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;

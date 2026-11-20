@@ -5,9 +5,13 @@ import { PaginatedResult, PaginationInput } from '../core/domain/pagination.js';
 import { FoodItemServicePort } from '../core/ports/inbound/food-item.service.port.js';
 import { FoodItemRepositoryPort } from '../core/ports/outbound/food-item.repository.port.js';
 
-import { NotFoundError, ConflictError } from '../core/domain/errors.js';
-
-export { NotFoundError, ConflictError };
+import {
+  NotFoundError,
+  ConflictError,
+  PreconditionFailedError,
+  VERSION_MISMATCH_MESSAGE,
+  duplicateItemMessage,
+} from '../core/domain/errors.js';
 
 export class FoodItemService implements FoodItemServicePort {
   constructor(
@@ -22,9 +26,7 @@ export class FoodItemService implements FoodItemServicePort {
       input.location,
     );
     if (existing) {
-      throw new ConflictError(
-        `An item named '${input.name}' already exists in ${input.location}`,
-      );
+      throw new ConflictError(duplicateItemMessage(input.name, input.location), 'DUPLICATE_ITEM');
     }
 
     const now = new Date();
@@ -34,6 +36,7 @@ export class FoodItemService implements FoodItemServicePort {
       userId,
       addedAt: now,
       updatedAt: now,
+      version: 1,
     };
     return this.repository.save(item);
   }
@@ -63,10 +66,18 @@ export class FoodItemService implements FoodItemServicePort {
     return this.repository.findAllPaginated(userId, effective, pagination, sort);
   }
 
-  async updateItem(id: string, userId: string, input: UpdateFoodItemInput): Promise<FoodItem> {
+  async updateItem(
+    id: string,
+    userId: string,
+    input: UpdateFoodItemInput,
+    expectedVersion?: number,
+  ): Promise<FoodItem> {
     const existing = await this.repository.findById(id, userId);
     if (!existing) {
       throw new NotFoundError(`Food item with id '${id}' not found`);
+    }
+    if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+      throw new PreconditionFailedError(VERSION_MISMATCH_MESSAGE);
     }
 
     if (input.bestBefore !== undefined && input.bestBefore.getTime() !== existing.bestBefore.getTime() && input.bestBefore.getTime() <= Date.now()) {
@@ -87,11 +98,12 @@ export class FoodItemService implements FoodItemServicePort {
       if (conflict) {
         throw new ConflictError(
           `An item named '${effectiveName}' already exists in ${effectiveLocation}`,
+          'DUPLICATE_ITEM',
         );
       }
     }
 
-    const updated = await this.repository.update(id, userId, input);
+    const updated = await this.repository.update(id, userId, input, expectedVersion);
     if (!updated) {
       throw new NotFoundError(`Food item with id '${id}' not found`);
     }
@@ -124,6 +136,7 @@ export class FoodItemService implements FoodItemServicePort {
     if (duplicate) {
       throw new ConflictError(
         `Cannot restore: an active item named '${disposed.name}' already exists in ${disposed.location}`,
+        'DUPLICATE_ITEM',
       );
     }
     const restored = await this.repository.restore(id, userId);

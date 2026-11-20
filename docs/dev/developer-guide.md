@@ -40,12 +40,23 @@ via `dotenv/config`, imported at the top of `src/config.ts` — no extra setup n
 | `EXPIRY_ALERT_DEFAULT_DAYS` | `7` | Default "expiring within N days" window used by `/alerts/expiry` and the shopping summary when no query override is given (integer 0–3650) |
 | `NOTIFICATION_POLL_INTERVAL_MS` | `3600000` (1h) | How often the background `NotificationPoller` checks for expiring items (ms, integer 1000–2147483647) |
 | `NOTIFICATION_WITHIN_DAYS` | falls back to `EXPIRY_ALERT_DEFAULT_DAYS` | Window used by the notification poller specifically (integer 0–3650) |
+| `SHOPPING_EXPIRING_WITHIN_DAYS` | `3` | Items expiring within this many days are included in `/shopping/summary` and shopping-list import (integer 0–3650) |
 | `NOTIFICATION_CHANNELS` | `console` | Comma-separated notification channels: `console`, `webhook` (several = fan-out; any failing channel makes the batch retry) |
 | `NOTIFICATION_WEBHOOK_URL` | — | http(s) URL receiving expiry alerts; required when `webhook` is enabled (never logged) |
 | `NOTIFICATION_WEBHOOK_SECRET` | — | Optional HMAC-SHA256 signing secret for webhook requests |
 | `NOTIFICATION_WEBHOOK_TIMEOUT_MS` | `5000` | Webhook request timeout (ms, integer 1–2147483647) |
-| `CORS_ORIGIN` | `*` | Comma-separated list of allowed CORS origins. Defaults to `*` (any origin) for dev convenience; set explicitly in shared/production environments |
-| `TRUST_PROXY` | `false` | Express `trust proxy` setting. Set to a hop count (e.g. `1`) when behind a reverse proxy/load balancer so the rate limiter sees the real client IP. Accepts `true`/`false` or a non-negative number |
+| `JWT_EXPIRES_IN` | `24h` | JWT token expiry |
+| `LOG_LEVEL` | `info` | pino log level (`silent` forced in `test` env) |
+| `RATE_LIMIT_WINDOW_MS` | `900000` | Rate limit window (ms, integer 1–2147483647) for the general `/api/v1` limiter |
+| `RATE_LIMIT_MAX` | `200` | Max requests per window per IP (integer ≥ 1) for all `/api/v1` routes |
+| `AUTH_RATE_LIMIT_MAX` | `10` | Max requests per window per IP (integer ≥ 1) for `/auth/register` and `/auth/login` |
+| `RECIPE_RATE_LIMIT_MAX` | `20` | Max requests per window per IP (integer ≥ 1) for `/recipes/suggestions` |
+| `BODY_LIMIT` | `100kb` | Max JSON request body size |
+| `LOGIN_RATE_LIMIT_MAX` | `5` | Max *failed* logins per window per IP + email (integer ≥ 1); successful logins are not counted. Counters are in-memory per instance (reset on restart, not shared across replicas; use a shared store such as Redis or a gateway limit if you scale out) |
+| `BCRYPT_COST` | `12` (`4` under test) | bcrypt cost factor for new password hashes (integer 4–15). Existing hashes keep their cost |
+| `DOCS_ENABLED` | `true` | Boolean env vars accept `true\|false\|1\|0`. Set `false` to disable `/api/docs` and `/api/docs.json` |
+| `CORS_ORIGIN` | `*` | Comma-separated list of allowed CORS origins. Defaults to `*` (any origin) for dev convenience, but **must be set when `NODE_ENV=production`** (startup fails otherwise; an explicit `*` is accepted) |
+| `TRUST_PROXY` | `false` | Express `trust proxy` setting. Set to a hop count (e.g. `1`) when behind a reverse proxy/load balancer so the rate limiter sees the real client IP. Accepts `true`/`false` or a non-negative number. Only trust `X-Forwarded-For` behind a proxy that overwrites it; otherwise clients can spoof IPs and evade the login/auth limiters |
 
 `DB_PATH`'s parent directory is created automatically via `fs.mkdirSync` in `src/index.ts` on
 startup, so `./data/` does not need to be created manually.
@@ -153,6 +164,15 @@ use `supertest` against the real Express app (`createApp`, wired via
 database file is touched, and no real network calls are made (the `RecipeProviderPort` is faked in
 tests since Spoonacular is an external dependency).
 
+Repositories share contract suites in `src/adapters/outbound/persistence/__tests__/contracts/`
+(`runFoodItemRepositoryContract`, `runUserRepositoryContract`), run against both the SQLite and
+in-memory implementations. When a repository port gains a method or changes semantics, add a case
+there rather than to one implementation's test file. Use `vi.useFakeTimers({ toFake: ['Date'] })` +
+`vi.setSystemTime(...)` in service/repository/middleware unit tests (not in supertest tests). The
+OpenAPI route inventory in `openapi.test.ts` is an inline snapshot; after changing routes run
+`npx vitest run -u src/adapters/inbound/http/__tests__/openapi.test.ts` and regenerate
+`web/src/api/schema.d.ts`.
+
 ### Web UI
 
 The frontend lives in `web/` (own `package.json`). With the backend on :3000, run `cd web && npm install && npm run dev` and open http://localhost:5173. Tests: `npm test`; end-to-end: `npm run e2e`. See `web/README.md`.
@@ -172,6 +192,7 @@ Run both before committing; CI (once added — see `next-steps.md` item 16) will
   `node --inspect -r tsx/cjs src/index.ts` (adjust as needed) and attach a debugger to port `9229`.
 - **Logging:** HTTP requests are logged via `morgan` in dev/production (suppressed automatically when
   `NODE_ENV=test`). To trace a specific request, watch the terminal running `npm run dev`.
+- **SQLite tuning (item 37):** every SQLite repository opens its connection via `openDatabase()` (`persistence/sqlite-connection.ts`): `busy_timeout = 5000`, `journal_mode = WAL`, `synchronous = NORMAL` (safe under WAL), `foreign_keys = ON` (set before migrations; it is a no-op inside a transaction). Migration 013 adds the partial index `idx_food_items_user_best_before ON food_items(user_id, best_before) WHERE disposition IS NULL`, used by `findExpiringBefore(userId, before)` (inclusive, ordered by `best_before, id`; `ExpiryAlertService` uses it). Deliberately NOT done: one shared connection (each repo owns/closes its own; WAL + busy_timeout + exclusive migrations already cover contention, and better-sqlite3 is synchronous, so there is little to gain) and an FK on `food_items.user_id` (SQLite needs a full table rebuild; legacy `NULL`/dangling rows would violate it; there is no user-deletion feature yet; no table has an FK, so `foreign_keys = ON` currently changes nothing). Revisit with a preflight orphan check + `PRAGMA foreign_key_check` if account deletion is added.
 - **Database inspection:** since `DB_PATH` points to a plain SQLite file, you can inspect it directly
   with the `sqlite3` CLI or a GUI tool (e.g. `sqlite3 ./data/myfood.db ".tables"`).
 - **Resetting local state:** delete the SQLite file to start fresh:
@@ -248,3 +269,34 @@ Non-2xx responses, timeouts and redirects count as failures. The URL is operator
 - Alert window precedence: explicit `?withinDays` > user's `alertWithinDays` > `NOTIFICATION_WITHIN_DAYS` (poller) / `EXPIRY_ALERT_DEFAULT_DAYS`.
 - When `diet`/`intolerances` are set, `/recipes/suggestions` switches from Spoonacular `findByIngredients` to the costlier `complexSearch` (cached per preference set). Only the 3 most urgent ingredients are sent to `complexSearch`; there is no fallback to `findByIngredients` (which ignores diet/intolerances), so an empty result means no recipes matched the preferences. Recipes using the user's soonest-expiring items (max 3, within the alert window) are ranked first and carry `expiringSoon`; favourites carry `isFavorite: true`.
 - `GET /api/v1/recipes/favorites`, `PUT|DELETE /api/v1/recipes/favorites/:recipeId` (idempotent; PUT body `{title, imageUrl?, sourceUrl?}`; DELETE returns 204).
+
+### Error responses and request IDs
+
+Every error response has the same JSON shape; `error` is the human-readable message (kept as a string for backwards compatibility):
+
+```json
+{ "error": "Validation Error", "code": "VALIDATION_ERROR", "requestId": "3f2c…", "details": [{ "path": ["name"], "message": "Required" }] }
+```
+
+- `details` is present only for validation errors (`path` + `message`; no Zod internals).
+- `requestId` equals the `X-Request-Id` response header. A client-supplied `X-Request-Id` (8–128 chars of `A-Za-z0-9._-`) is echoed; otherwise a UUID is generated. The ID is included in the request log and in logged 5xx errors.
+- `code` values: `VALIDATION_ERROR`, `MALFORMED_JSON`, `PAYLOAD_TOO_LARGE`, `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `TOKEN_INVALID`, `NOT_FOUND`, `ROUTE_NOT_FOUND`, `CONFLICT`, `DUPLICATE_ITEM`, `EMAIL_TAKEN`, `LIMIT_EXCEEDED`, `RATE_LIMITED`, `PRECONDITION_FAILED`, `PRECONDITION_REQUIRED`, `UPSTREAM_ERROR`, `INTERNAL_ERROR` (catalogue in `src/core/domain/error-codes.ts`).
+
+Throw domain errors (`ConflictError(msg, 'DUPLICATE_ITEM')`, etc.) or call `sendError(res, status, code, message)` from `http/error-handler.ts`; don't hand-write `{error}` bodies. `requestId()` middleware is mounted first in `app.ts`.
+
+### Optimistic concurrency and caching
+
+- Every food item has an integer `version` (starts at 1, incremented by update, consume, dispose and restore). `GET /food-items/:id` and `PATCH /food-items/:id` return it as a strong `ETag: "<version>"`.
+- `PATCH /food-items/:id` honours an optional `If-Match` header (`"<version>"` or `*`). A stale value returns `412` with code `PRECONDITION_FAILED` and changes nothing; a weak (`W/"1"`) or malformed value returns `400`. Without the header the PATCH applies unconditionally (backwards compatible). The compare is part of the repository `UPDATE ... WHERE version = ?`, so concurrent writers can't both win. `428 PRECONDITION_REQUIRED` is defined but not currently emitted.
+- `GET /food-items/:id` supports `If-None-Match` and answers `304` when unchanged. Only PATCH honours `If-Match`: consume/dispose/restore bump the version but are unguarded, and delete ignores it. A `412` response carries no `ETag`, so clients should re-GET the item to obtain the current version.
+- `GET /health/ready` returns `503` with the health body (`{status, checks...}`), not the standard `{error, code, requestId}` error envelope.
+- All `/api/v1` responses carry `Cache-Control: no-store` (health and `/api/docs*` do not). CORS exposes `ETag` and `X-Request-Id` and allows `If-Match`/`If-None-Match`.
+- The web client does not send `If-Match` yet (follow-up: send it on edit and show a refresh prompt on 412).
+
+Migration 015 adds `food_items.version` (existing rows get 1). Repository `update(id, userId, input, expectedVersion?)` throws `PreconditionFailedError` on mismatch (maps to 412 in `error-handler.ts`); `app.set('etag', false)` disables Express's default weak ETags, and `noStore()` (`middleware/no-store.middleware.ts`) is mounted on `/api/v1` before the rate limiter.
+
+### Auth security notes
+
+- Passwords are limited to 72 **bytes** on registration (bcrypt ignores anything longer); login accepts up to 1024 characters so existing accounts keep working.
+- Registration returns `409` for an already-registered email, which reveals that the email exists. This is an accepted trade-off (no email verification flow); it is mitigated by the per-IP auth rate limiter, and login itself is constant-time and non-enumerating.
+- Rate-limit counters live in process memory (single-instance deployment). Running several replicas multiplies the effective limits; use a shared store or an upstream limit in that case.

@@ -20,7 +20,9 @@ export function createRequestLogger(): RequestHandler {
     write: (message: string) => process.stdout.write(message),
   };
 
-  return morgan('dev', {
+  morgan.token('id', (req) => (req as { id?: string }).id ?? '-');
+
+  return morgan(':id :method :url :status :response-time ms', {
     stream,
     skip: (req) => req.path === '/health' || req.path === '/health/ready',
   });

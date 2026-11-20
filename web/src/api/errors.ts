@@ -6,12 +6,21 @@ export interface FieldIssue {
 export class ApiError extends Error {
   readonly status: number;
   readonly issues: FieldIssue[];
+  readonly code?: string;
+  readonly requestId?: string;
 
-  constructor(status: number, message: string, issues: FieldIssue[] = []) {
+  constructor(
+    status: number,
+    message: string,
+    issues: FieldIssue[] = [],
+    meta: { code?: string; requestId?: string } = {},
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.issues = issues;
+    this.code = meta.code;
+    this.requestId = meta.requestId;
   }
 
   get isRateLimited(): boolean {
@@ -22,6 +31,8 @@ export class ApiError extends Error {
 interface ErrorBody {
   error?: unknown;
   details?: unknown;
+  code?: unknown;
+  requestId?: unknown;
 }
 
 function parseIssues(details: unknown): FieldIssue[] {
@@ -49,5 +60,12 @@ export async function toApiError(response: Response): Promise<ApiError> {
       : typeof body.error === 'string'
         ? body.error
         : `Request failed (${response.status})`;
-  return new ApiError(response.status, message, parseIssues(body.details));
+  const requestId =
+    typeof body.requestId === 'string'
+      ? body.requestId
+      : (response.headers.get('X-Request-Id') ?? undefined);
+  return new ApiError(response.status, message, parseIssues(body.details), {
+    code: typeof body.code === 'string' ? body.code : undefined,
+    requestId,
+  });
 }

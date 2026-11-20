@@ -176,3 +176,121 @@ describe('config', () => {
     );
   });
 });
+
+describe('auth hardening config', () => {
+  it('defaults: bcrypt cost 4 under test, login limit 5, docs enabled', async () => {
+    const c = await load();
+    expect(c.bcryptCost).toBe(4);
+    expect(c.loginRateLimitMax).toBe(5);
+    expect(c.docsEnabled).toBe(true);
+  });
+
+  it('BCRYPT_COST override and bounds', async () => {
+    process.env.BCRYPT_COST = '12';
+    expect((await load()).bcryptCost).toBe(12);
+    for (const bad of ['3', '16', 'abc']) {
+      process.env.BCRYPT_COST = bad;
+      await expect(load()).rejects.toThrow('BCRYPT_COST');
+    }
+  });
+
+  it('DOCS_ENABLED parsing', async () => {
+    process.env.DOCS_ENABLED = 'false';
+    expect((await load()).docsEnabled).toBe(false);
+    process.env.DOCS_ENABLED = 'maybe';
+    await expect(load()).rejects.toThrow('DOCS_ENABLED');
+  });
+
+  it('production without CORS_ORIGIN throws; explicit value or * is accepted', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.JWT_SECRET = 'a-real-secret-value-for-tests';
+    delete process.env.CORS_ORIGIN;
+    await expect(load()).rejects.toThrow('CORS_ORIGIN');
+    process.env.CORS_ORIGIN = 'https://app.example.com';
+    expect((await load()).corsOrigin).toBe('https://app.example.com');
+    process.env.CORS_ORIGIN = '*';
+    expect((await load()).corsOrigin).toBe('*');
+  });
+});
+
+describe('config gaps: JWT secret, channels, retention, shopping window', () => {
+  const outsideTest = () => {
+    process.env.NODE_ENV = 'development';
+    process.env.CORS_ORIGIN = 'https://app.example.com';
+  };
+
+  it('falls back to a fixed JWT secret under test only', async () => {
+    delete process.env.JWT_SECRET;
+    expect((await load()).jwtSecret).toBeTruthy();
+  });
+
+  it.each([
+    ['unset', undefined],
+    ['empty', ''],
+    ['the .env.example placeholder', 'change_me_to_a_long_random_secret'],
+  ])('refuses to start outside test with a JWT secret that is %s', async (_l, value) => {
+    outsideTest();
+    if (value === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = value;
+    await expect(load()).rejects.toThrow('JWT_SECRET');
+  });
+
+  it('accepts a real JWT secret outside test', async () => {
+    outsideTest();
+    process.env.JWT_SECRET = 'a-real-secret-value-for-tests';
+    expect((await load()).jwtSecret).toBe('a-real-secret-value-for-tests');
+  });
+
+  it.each([
+    [undefined, ['console']],
+    ['', ['console']],
+    [' , ', ['console']],
+    ['console', ['console']],
+    ['console, console', ['console']],
+  ])('NOTIFICATION_CHANNELS=%j parses to %j', async (raw, expected) => {
+    if (raw === undefined) delete process.env.NOTIFICATION_CHANNELS;
+    else process.env.NOTIFICATION_CHANNELS = raw;
+    expect((await load()).notificationChannels).toEqual(expected);
+  });
+
+  it('rejects an unknown notification channel', async () => {
+    process.env.NOTIFICATION_CHANNELS = 'console,sms';
+    await expect(load()).rejects.toThrow(/sms/);
+  });
+
+  it('rejects the webhook channel without a valid http(s) URL', async () => {
+    process.env.NOTIFICATION_CHANNELS = 'webhook';
+    process.env.NOTIFICATION_WEBHOOK_URL = 'ftp://example.com/hook';
+    await expect(load()).rejects.toThrow('NOTIFICATION_WEBHOOK_URL');
+  });
+
+  it('DISPOSED_RETENTION_DAYS: default 365, 0 allowed (disables purge), bounds enforced', async () => {
+    delete process.env.DISPOSED_RETENTION_DAYS;
+    expect((await load()).disposedRetentionDays).toBe(365);
+    process.env.DISPOSED_RETENTION_DAYS = '0';
+    expect((await load()).disposedRetentionDays).toBe(0);
+    process.env.DISPOSED_RETENTION_DAYS = '36501';
+    await expect(load()).rejects.toThrow('DISPOSED_RETENTION_DAYS');
+    process.env.DISPOSED_RETENTION_DAYS = '-1';
+    await expect(load()).rejects.toThrow('DISPOSED_RETENTION_DAYS');
+  });
+
+  it('SHOPPING_EXPIRING_WITHIN_DAYS: default 3, override, bounds enforced', async () => {
+    delete process.env.SHOPPING_EXPIRING_WITHIN_DAYS;
+    expect((await load()).shoppingExpiringWithinDays).toBe(3);
+    process.env.SHOPPING_EXPIRING_WITHIN_DAYS = '0';
+    expect((await load()).shoppingExpiringWithinDays).toBe(0);
+    process.env.SHOPPING_EXPIRING_WITHIN_DAYS = '3651';
+    await expect(load()).rejects.toThrow('SHOPPING_EXPIRING_WITHIN_DAYS');
+  });
+
+  it('CORS_ORIGIN defaults to * and BODY_LIMIT / LOG_LEVEL / JWT_EXPIRES_IN have defaults', async () => {
+    delete process.env.CORS_ORIGIN;
+    delete process.env.BODY_LIMIT;
+    delete process.env.JWT_EXPIRES_IN;
+    const c = await load();
+    expect(c.corsOrigin).toBe('*');
+    expect(c.bodyLimit).toBe('100kb');
+    expect(c.jwtExpiresIn).toBe('24h');
+  });
+});

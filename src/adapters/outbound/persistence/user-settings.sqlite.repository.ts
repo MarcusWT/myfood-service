@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { UserSettings } from '../../../core/domain/user-settings.js';
 import { UserSettingsRepositoryPort } from '../../../core/ports/outbound/user-settings.repository.port.js';
 import { runMigrations, allMigrations } from './migrations/index.js';
+import { openDatabase } from './sqlite-connection.js';
 
 interface Row {
   alert_within_days: number | null;
@@ -23,9 +24,7 @@ export class SqliteUserSettingsRepository implements UserSettingsRepositoryPort 
   private readonly db: Database.Database;
 
   constructor(dbPath: string) {
-    this.db = new Database(dbPath);
-    this.db.pragma('busy_timeout = 5000');
-    this.db.pragma('journal_mode = WAL');
+    this.db = openDatabase(dbPath);
     runMigrations(this.db, allMigrations);
   }
 

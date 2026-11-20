@@ -1,91 +1,68 @@
 import { Router } from 'express';
-import { FoodItemController } from './food-item.controller.js';
-import { ExpiryAlertController } from './expiry-alert.controller.js';
-import { RecipeController } from './recipe.controller.js';
-import { ShoppingSummaryController } from './shopping-summary.controller.js';
-import { DisposalHistoryController } from './disposal-history.controller.js';
-import { AuthController } from './auth.controller.js';
-import { ShelfLifeController } from './shelf-life.controller.js';
-import { ExportController } from './export.controller.js';
-import { ShoppingListController } from './shopping-list.controller.js';
-import { SettingsController } from './settings.controller.js';
-import { FavoriteRecipeController } from './favorite-recipe.controller.js';
 import { createAuthMiddleware } from './middleware/auth.middleware.js';
-import { createAuthRateLimiter, createRecipeRateLimiter } from './middleware/rate-limit.middleware.js';
-import { AuthServicePort } from '../../../core/ports/inbound/auth.port.js';
+import { createAuthRateLimiter, createLoginAccountRateLimiter, createRecipeRateLimiter } from './middleware/rate-limit.middleware.js';
+import { RouterDependencies } from './dependencies.js';
 
-export function createRouter(
-  foodItemController: FoodItemController,
-  expiryAlertController: ExpiryAlertController,
-  recipeController: RecipeController,
-  shoppingSummaryController: ShoppingSummaryController,
-  authController: AuthController,
-  authService: AuthServicePort,
-  disposalHistoryController: DisposalHistoryController,
-  shelfLifeController: ShelfLifeController,
-  exportController: ExportController,
-  shoppingListController: ShoppingListController,
-  settingsController: SettingsController,
-  favoriteRecipeController: FavoriteRecipeController,
-): Router {
+export function createRouter({ controllers, authService }: RouterDependencies): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(authService);
   const authRateLimiter = createAuthRateLimiter();
+  const loginAccountRateLimiter = createLoginAccountRateLimiter();
   const recipeRateLimiter = createRecipeRateLimiter();
 
   // Auth (public)
-  router.post('/auth/register', authRateLimiter, authController.register);
-  router.post('/auth/login', authRateLimiter, authController.login);
-  router.get('/auth/me', requireAuth, authController.me);
+  router.post('/auth/register', authRateLimiter, controllers.auth.register);
+  router.post('/auth/login', authRateLimiter, loginAccountRateLimiter, controllers.auth.login);
+  router.get('/auth/me', requireAuth, controllers.auth.me);
 
   // Food Items
-  router.post('/food-items', requireAuth, foodItemController.addItem);
-  router.get('/food-items', requireAuth, foodItemController.listItems);
+  router.post('/food-items', requireAuth, controllers.foodItem.addItem);
+  router.get('/food-items', requireAuth, controllers.foodItem.listItems);
   // Static paths must stay above '/food-items/:id' or they get captured as ids.
-  router.get('/food-items/history', requireAuth, disposalHistoryController.listHistory);
-  router.get('/food-items/export', requireAuth, exportController.exportItems);
-  router.get('/food-items/shelf-life', requireAuth, shelfLifeController.getSuggestion);
-  router.get('/food-items/shelf-life/table', requireAuth, shelfLifeController.getTable);
-  router.get('/food-items/:id', requireAuth, foodItemController.getItem);
-  router.patch('/food-items/:id', requireAuth, foodItemController.updateItem);
-  router.post('/food-items/:id/dispose', requireAuth, foodItemController.disposeItem);
-  router.post('/food-items/:id/consume', requireAuth, foodItemController.consumeItem);
-  router.post('/food-items/:id/restore', requireAuth, foodItemController.restoreItem);
-  router.delete('/food-items/:id', requireAuth, foodItemController.removeItem);
+  router.get('/food-items/history', requireAuth, controllers.disposalHistory.listHistory);
+  router.get('/food-items/export', requireAuth, controllers.export.exportItems);
+  router.get('/food-items/shelf-life', requireAuth, controllers.shelfLife.getSuggestion);
+  router.get('/food-items/shelf-life/table', requireAuth, controllers.shelfLife.getTable);
+  router.get('/food-items/:id', requireAuth, controllers.foodItem.getItem);
+  router.patch('/food-items/:id', requireAuth, controllers.foodItem.updateItem);
+  router.post('/food-items/:id/dispose', requireAuth, controllers.foodItem.disposeItem);
+  router.post('/food-items/:id/consume', requireAuth, controllers.foodItem.consumeItem);
+  router.post('/food-items/:id/restore', requireAuth, controllers.foodItem.restoreItem);
+  router.delete('/food-items/:id', requireAuth, controllers.foodItem.removeItem);
 
   // Expiry Alerts
-  router.get('/alerts/expiry', requireAuth, expiryAlertController.getAlerts);
+  router.get('/alerts/expiry', requireAuth, controllers.expiryAlert.getAlerts);
 
   // User settings
-  router.get('/settings', requireAuth, settingsController.getSettings);
-  router.put('/settings', requireAuth, settingsController.updateSettings);
+  router.get('/settings', requireAuth, controllers.settings.getSettings);
+  router.put('/settings', requireAuth, controllers.settings.updateSettings);
 
   // Favourite recipes (static '/recipes/favorites' paths must stay above any '/recipes/:x' route)
-  router.get('/recipes/favorites', requireAuth, favoriteRecipeController.list);
-  router.put('/recipes/favorites/:recipeId', requireAuth, favoriteRecipeController.add);
-  router.delete('/recipes/favorites/:recipeId', requireAuth, favoriteRecipeController.remove);
+  router.get('/recipes/favorites', requireAuth, controllers.favoriteRecipe.list);
+  router.put('/recipes/favorites/:recipeId', requireAuth, controllers.favoriteRecipe.add);
+  router.delete('/recipes/favorites/:recipeId', requireAuth, controllers.favoriteRecipe.remove);
 
   // Recipe Suggestions
   router.get(
     '/recipes/suggestions',
     requireAuth,
     recipeRateLimiter,
-    recipeController.getSuggestions,
+    controllers.recipe.getSuggestions,
   );
 
   // Shopping Summary
-  router.get('/shopping/summary', requireAuth, shoppingSummaryController.getSummary);
+  router.get('/shopping/summary', requireAuth, controllers.shoppingSummary.getSummary);
 
   // Stats
-  router.get('/stats/waste', requireAuth, disposalHistoryController.getWasteStats);
+  router.get('/stats/waste', requireAuth, controllers.disposalHistory.getWasteStats);
 
   // Persisted shopping list (static paths before '/:id')
-  router.get('/shopping/list', requireAuth, shoppingListController.list);
-  router.post('/shopping/list', requireAuth, shoppingListController.create);
-  router.post('/shopping/list/import', requireAuth, shoppingListController.importFromSummary);
-  router.post('/shopping/list/clear-checked', requireAuth, shoppingListController.clearChecked);
-  router.patch('/shopping/list/:id', requireAuth, shoppingListController.update);
-  router.delete('/shopping/list/:id', requireAuth, shoppingListController.remove);
+  router.get('/shopping/list', requireAuth, controllers.shoppingList.list);
+  router.post('/shopping/list', requireAuth, controllers.shoppingList.create);
+  router.post('/shopping/list/import', requireAuth, controllers.shoppingList.importFromSummary);
+  router.post('/shopping/list/clear-checked', requireAuth, controllers.shoppingList.clearChecked);
+  router.patch('/shopping/list/:id', requireAuth, controllers.shoppingList.update);
+  router.delete('/shopping/list/:id', requireAuth, controllers.shoppingList.remove);
 
   return router;
 }

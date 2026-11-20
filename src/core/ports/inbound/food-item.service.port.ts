@@ -11,7 +11,12 @@ export interface FoodItemServicePort {
     pagination: PaginationInput,
     sort?: FoodItemSortInput,
   ): Promise<PaginatedResult<FoodItem>>;
-  updateItem(id: string, userId: string, input: UpdateFoodItemInput): Promise<FoodItem>;
+  updateItem(
+    id: string,
+    userId: string,
+    input: UpdateFoodItemInput,
+    expectedVersion?: number,
+  ): Promise<FoodItem>;
   disposeItem(id: string, userId: string, outcome: DisposalOutcome): Promise<FoodItem>;
   consumeItem(id: string, userId: string, amount: number): Promise<ConsumeResult>;
   restoreItem(id: string, userId: string): Promise<FoodItem>;

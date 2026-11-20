@@ -139,28 +139,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Conflicting resource */
                 409: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ConflictError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -210,28 +216,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -271,19 +283,23 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -336,28 +352,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -406,37 +428,45 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Conflicting resource */
                 409: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ConflictError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -485,28 +515,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -554,28 +590,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -595,11 +637,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a single food item by id */
+        /**
+         * Get a single food item by id
+         * @description Returns an ETag header (`"<version>"`). Send it as If-None-Match to receive 304 when unchanged. Authenticated responses carry `Cache-Control: no-store`.
+         */
         get: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "If-None-Match"?: string;
+                };
                 path: {
                     id: string;
                 };
@@ -610,37 +657,69 @@ export interface paths {
                 /** @description Food item found */
                 200: {
                     headers: {
+                        /** @description Strong validator for the item, `"<version>"`. Send it back in If-Match to detect concurrent edits. */
+                        ETag?: string;
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": components["schemas"]["FoodItem"];
                     };
                 };
+                /** @description Not modified (If-None-Match matched) */
+                304: {
+                    headers: {
+                        /** @description Strong validator for the item, `"<version>"`. Send it back in If-Match to detect concurrent edits. */
+                        ETag?: string;
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Resource not found */
                 404: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NotFoundError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Too many requests (code RATE_LIMITED) */
+                429: {
+                    headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -669,28 +748,34 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Resource not found */
                 404: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NotFoundError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -699,12 +784,14 @@ export interface paths {
         head?: never;
         /**
          * Update a food item
-         * @description Partial update. Omitted fields are unchanged; send null for notes or minimumQuantity to clear them. bestBefore must be a future date only when it differs from the stored value.
+         * @description Partial update. Omitted fields are unchanged; send null for notes or minimumQuantity to clear them. bestBefore must be a future date only when it differs from the stored value. Optional optimistic concurrency: send If-Match with the ETag (`"<version>"`, or `*`) from a previous GET/PATCH; a stale value yields 412. Weak or malformed values yield 400.
          */
         patch: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "If-Match"?: string;
+                };
                 path: {
                     id: string;
                 };
@@ -736,6 +823,10 @@ export interface paths {
                 /** @description Food item updated */
                 200: {
                     headers: {
+                        /** @description Strong validator for the item, `"<version>"`. Send it back in If-Match to detect concurrent edits. */
+                        ETag?: string;
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -745,46 +836,78 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Resource not found */
                 404: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NotFoundError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Conflicting resource */
                 409: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ConflictError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description If-Match did not match the current version of the item (code PRECONDITION_FAILED) */
+                412: {
+                    headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Too many requests (code RATE_LIMITED) */
+                429: {
+                    headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -831,37 +954,45 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Resource not found */
                 404: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NotFoundError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -914,37 +1045,45 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Resource not found */
                 404: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NotFoundError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -988,46 +1127,56 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Resource not found */
                 404: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NotFoundError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Conflicting resource */
                 409: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ConflictError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1069,28 +1218,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1134,28 +1289,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1197,19 +1358,23 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1240,28 +1405,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1302,19 +1473,23 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1369,28 +1544,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1418,28 +1599,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1478,19 +1665,23 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1542,28 +1733,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1613,19 +1810,23 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1677,28 +1878,34 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1740,19 +1947,23 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1794,19 +2005,23 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Shopping list limit reached */
@@ -1819,10 +2034,12 @@ export interface paths {
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1864,10 +2081,12 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Shopping list limit reached */
@@ -1880,10 +2099,12 @@ export interface paths {
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1927,19 +2148,23 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -1982,28 +2207,34 @@ export interface paths {
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Resource not found */
                 404: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NotFoundError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -2049,37 +2280,45 @@ export interface paths {
                 /** @description Validation error */
                 400: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Missing, invalid, or expired credentials */
                 401: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Resource not found */
                 404: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NotFoundError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Unexpected server error */
                 500: {
                     headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["InternalError"];
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
             };
@@ -2111,6 +2350,7 @@ export interface components {
             /** @enum {string} */
             disposition?: "CONSUMED" | "DISCARDED";
             disposedAt?: string | null;
+            version: number;
         };
         PaginatedFoodItems: {
             data: components["schemas"]["FoodItem"][];
@@ -2213,20 +2453,16 @@ export interface components {
                 }[];
             };
         };
-        ValidationError: {
-            /** @enum {string} */
-            error: "Validation Error";
-            details: unknown[];
+        ValidationIssue: {
+            path: (string | number)[];
+            message: string;
         };
-        NotFoundError: {
+        ErrorResponse: {
             error: string;
-        };
-        ConflictError: {
-            error: string;
-        };
-        InternalError: {
             /** @enum {string} */
-            error: "Internal Server Error";
+            code: "VALIDATION_ERROR" | "MALFORMED_JSON" | "PAYLOAD_TOO_LARGE" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "TOKEN_INVALID" | "NOT_FOUND" | "ROUTE_NOT_FOUND" | "CONFLICT" | "DUPLICATE_ITEM" | "EMAIL_TAKEN" | "LIMIT_EXCEEDED" | "RATE_LIMITED" | "PRECONDITION_FAILED" | "PRECONDITION_REQUIRED" | "UPSTREAM_ERROR" | "INTERNAL_ERROR";
+            requestId: string;
+            details?: components["schemas"]["ValidationIssue"][];
         };
         PublicUser: {
             /** Format: uuid */
@@ -2237,9 +2473,6 @@ export interface components {
         AuthResult: {
             token: string;
             user: components["schemas"]["PublicUser"];
-        };
-        UnauthorizedError: {
-            error: string;
         };
         ShoppingListItem: {
             /** Format: uuid */

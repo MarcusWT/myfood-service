@@ -1,3 +1,4 @@
+import { ERROR_CODES } from '../../../../core/domain/error-codes.js';
 import { z } from 'zod';
 import { extendZodWithOpenApi, OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import {
@@ -194,58 +195,77 @@ const ShoppingSummaryComponent = registry.register(
     .openapi('ShoppingSummary'),
 );
 
-const ValidationErrorComponent = registry.register(
-  'ValidationError',
+const ValidationIssueComponent = registry.register(
+  'ValidationIssue',
   z
     .object({
-      error: z.literal('Validation Error'),
-      details: z.array(z.unknown()),
+      path: z.array(z.union([z.string(), z.number()])),
+      message: z.string(),
     })
-    .openapi('ValidationError'),
+    .openapi('ValidationIssue'),
 );
 
-const NotFoundErrorComponent = registry.register(
-  'NotFoundError',
+const ErrorResponseComponent = registry.register(
+  'ErrorResponse',
   z
     .object({
       error: z.string(),
+      code: z.enum(ERROR_CODES),
+      requestId: z.string(),
+      details: z.array(ValidationIssueComponent).optional(),
     })
-    .openapi('NotFoundError'),
+    .openapi('ErrorResponse'),
 );
 
-const ConflictErrorComponent = registry.register(
-  'ConflictError',
-  z
-    .object({
-      error: z.string(),
-    })
-    .openapi('ConflictError'),
-);
+const ValidationErrorComponent = ErrorResponseComponent;
+const NotFoundErrorComponent = ErrorResponseComponent;
+const ConflictErrorComponent = ErrorResponseComponent;
+const InternalErrorComponent = ErrorResponseComponent;
 
-const InternalErrorComponent = registry.register(
-  'InternalError',
-  z
-    .object({
-      error: z.literal('Internal Server Error'),
-    })
-    .openapi('InternalError'),
-);
+const requestIdHeader = {
+  'X-Request-Id': {
+    description: 'Request correlation id (echoes a safe client-supplied X-Request-Id, else generated)',
+    schema: { type: 'string' as const },
+  },
+};
+const etagHeader = {
+  ETag: {
+    description: 'Strong validator for the item, `"<version>"`. Send it back in If-Match to detect concurrent edits.',
+    schema: { type: 'string' as const, example: '"3"' },
+  },
+  ...requestIdHeader,
+};
 
 const badRequest = {
   description: 'Validation error',
+  headers: requestIdHeader,
   content: { 'application/json': { schema: ValidationErrorComponent } },
 };
 const notFound = {
   description: 'Resource not found',
+  headers: requestIdHeader,
   content: { 'application/json': { schema: NotFoundErrorComponent } },
 };
 const conflict = {
   description: 'Conflicting resource',
+  headers: requestIdHeader,
   content: { 'application/json': { schema: ConflictErrorComponent } },
 };
 const internalError = {
   description: 'Unexpected server error',
+  headers: requestIdHeader,
   content: { 'application/json': { schema: InternalErrorComponent } },
+};
+
+const preconditionFailed = {
+  description: 'If-Match did not match the current version of the item (code PRECONDITION_FAILED)',
+  headers: requestIdHeader,
+  content: { 'application/json': { schema: ErrorResponseComponent } },
+};
+const rateLimited = {
+  description: 'Too many requests (code RATE_LIMITED)',
+  headers: requestIdHeader,
+  content: { 'application/json': { schema: ErrorResponseComponent } },
 };
 
 const IdParam = z.object({
@@ -272,17 +292,11 @@ const AuthResultComponent = registry.register(
     .openapi('AuthResult'),
 );
 
-const UnauthorizedErrorComponent = registry.register(
-  'UnauthorizedError',
-  z
-    .object({
-      error: z.string(),
-    })
-    .openapi('UnauthorizedError'),
-);
+const UnauthorizedErrorComponent = ErrorResponseComponent;
 
 const unauthorized = {
   description: 'Missing, invalid, or expired credentials',
+  headers: requestIdHeader,
   content: { 'application/json': { schema: UnauthorizedErrorComponent } },
 };
 
@@ -520,14 +534,24 @@ registry.registerPath({
   tags: ['Food Items'],
   summary: 'Get a single food item by id',
   security: authSecurity,
-  request: { params: IdParam },
+  description:
+    'Returns an ETag header (`"<version>"`). Send it as If-None-Match to receive 304 when unchanged. Authenticated responses carry `Cache-Control: no-store`.',
+  request: {
+    params: IdParam,
+    headers: z.object({
+      'If-None-Match': z.string().optional().openapi({ description: 'ETag from a previous response', example: '"3"' }),
+    }),
+  },
   responses: {
     200: {
       description: 'Food item found',
+      headers: etagHeader,
       content: { 'application/json': { schema: FoodItemComponent } },
     },
+    304: { description: 'Not modified (If-None-Match matched)', headers: etagHeader },
     401: unauthorized,
     404: notFound,
+    429: rateLimited,
     500: internalError,
   },
 });
@@ -538,10 +562,13 @@ registry.registerPath({
   tags: ['Food Items'],
   summary: 'Update a food item',
   description:
-    'Partial update. Omitted fields are unchanged; send null for notes or minimumQuantity to clear them. bestBefore must be a future date only when it differs from the stored value.',
+    'Partial update. Omitted fields are unchanged; send null for notes or minimumQuantity to clear them. bestBefore must be a future date only when it differs from the stored value. Optional optimistic concurrency: send If-Match with the ETag (`"<version>"`, or `*`) from a previous GET/PATCH; a stale value yields 412. Weak or malformed values yield 400.',
   security: authSecurity,
   request: {
     params: IdParam,
+    headers: z.object({
+      'If-Match': z.string().optional().openapi({ description: 'Strong ETag or `*`', example: '"3"' }),
+    }),
     body: {
       content: { 'application/json': { schema: UpdateFoodItemDoc } },
     },
@@ -549,12 +576,15 @@ registry.registerPath({
   responses: {
     200: {
       description: 'Food item updated',
+      headers: etagHeader,
       content: { 'application/json': { schema: FoodItemComponent } },
     },
     400: badRequest,
     401: unauthorized,
     404: notFound,
     409: conflict,
+    412: preconditionFailed,
+    429: rateLimited,
     500: internalError,
   },
 });

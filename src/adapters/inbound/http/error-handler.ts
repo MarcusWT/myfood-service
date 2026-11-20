@@ -1,9 +1,42 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
-import { NotFoundError, ConflictError } from '../../../application/food-item.service.js';
-import { LimitExceededError } from '../../../core/domain/errors.js';
+import {
+  NotFoundError,
+  ConflictError,
+  LimitExceededError,
+  PreconditionFailedError,
+  PreconditionRequiredError,
+} from '../../../core/domain/errors.js';
+import { ErrorCode } from '../../../core/domain/error-codes.js';
 import { UnauthorizedError } from '../../../application/auth.service.js';
 import { logger } from '../../../logger.js';
+
+export interface ValidationIssue {
+  path: (string | number)[];
+  message: string;
+}
+
+const MAX_ISSUES = 50;
+
+export function sanitizeIssues(error: ZodError): ValidationIssue[] {
+  return error.errors.slice(0, MAX_ISSUES).map((i) => ({ path: i.path, message: i.message }));
+}
+
+export function sendError(
+  res: Response,
+  status: number,
+  code: ErrorCode,
+  message: string,
+  details?: ValidationIssue[],
+): void {
+  const requestId = (res.locals?.requestId as string | undefined) ?? undefined;
+  res.status(status).json({
+    error: message,
+    code,
+    ...(requestId ? { requestId } : {}),
+    ...(details ? { details } : {}),
+  });
+}
 
 function isPayloadTooLargeError(err: unknown): boolean {
   return (
@@ -28,30 +61,37 @@ export function errorHandler(
   _next: NextFunction,
 ): void {
   if (err instanceof ZodError) {
-    res.status(400).json({
-      error: 'Validation Error',
-      details: err.errors,
-    });
+    sendError(res, 400, ErrorCode.VALIDATION_ERROR, 'Validation Error', sanitizeIssues(err));
     return;
   }
 
   if (err instanceof NotFoundError) {
-    res.status(404).json({ error: err.message });
+    sendError(res, 404, err.code, err.message);
     return;
   }
 
   if (err instanceof ConflictError) {
-    res.status(409).json({ error: err.message });
+    sendError(res, 409, err.code, err.message);
+    return;
+  }
+
+  if (err instanceof PreconditionFailedError) {
+    sendError(res, 412, err.code, err.message);
+    return;
+  }
+
+  if (err instanceof PreconditionRequiredError) {
+    sendError(res, 428, err.code, err.message);
     return;
   }
 
   if (err instanceof LimitExceededError) {
-    res.status(422).json({ error: err.message });
+    sendError(res, 422, err.code, err.message);
     return;
   }
 
   if (err instanceof UnauthorizedError) {
-    res.status(401).json({ error: err.message });
+    sendError(res, 401, err.code, err.message);
     return;
   }
 
@@ -59,13 +99,13 @@ export function errorHandler(
   // a request body exceeds express.json({ limit }) — surface it as a proper
   // 413 rather than falling through to the generic 500 branch below.
   if (isPayloadTooLargeError(err)) {
-    res.status(413).json({ error: 'Payload too large' });
+    sendError(res, 413, ErrorCode.PAYLOAD_TOO_LARGE, 'Payload too large');
     return;
   }
 
   // Never log err/err.body here: body-parser attaches the raw request body.
   if (isMalformedJsonError(err)) {
-    res.status(400).json({ error: 'Malformed JSON' });
+    sendError(res, 400, ErrorCode.MALFORMED_JSON, 'Malformed JSON');
     return;
   }
 
@@ -78,6 +118,10 @@ export function errorHandler(
     err instanceof Error
       ? { name: err.name, message: err.message, stack: err.stack }
       : { message: String(err) };
-  logger.error({ err: safeError }, '[Unhandled Error]');
-  res.status(500).json({ error: 'Internal Server Error' });
+  logger.error({ requestId: res.locals?.requestId, err: safeError }, '[Unhandled Error]');
+  sendError(res, 500, ErrorCode.INTERNAL_ERROR, 'Internal Server Error');
+}
+
+export function notFoundHandler(_req: Request, res: Response): void {
+  sendError(res, 404, ErrorCode.ROUTE_NOT_FOUND, 'Route not found');
 }

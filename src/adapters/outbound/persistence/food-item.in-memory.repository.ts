@@ -1,3 +1,4 @@
+import { lowerAscii } from './ascii-case.js';
 import {
   FoodItem,
   UpdateFoodItemInput,
@@ -13,7 +14,13 @@ import {
 import { Location } from '../../../core/domain/value-objects.js';
 import { PaginatedResult, PaginationInput, paginate } from '../../../core/domain/pagination.js';
 import { HistoryFilter, DisposalStatsRow, WasteStatsRange } from '../../../core/domain/disposal-history.js';
-import { ConflictError } from '../../../core/domain/errors.js';
+import {
+  ConflictError,
+  PreconditionFailedError,
+  duplicateItemMessage,
+  VERSION_MISMATCH_MESSAGE,
+  restoreConflictMessage,
+} from '../../../core/domain/errors.js';
 import { FoodItemRepositoryPort } from '../../../core/ports/outbound/food-item.repository.port.js';
 
 function clone(item: FoodItem): FoodItem {
@@ -30,8 +37,8 @@ function applyFilter(items: FoodItem[], filter?: FoodItemFilter): FoodItem[] {
     results = results.filter((item) => item.category === filter.category);
   }
   if (filter?.name) {
-    const needle = filter.name.toLowerCase();
-    results = results.filter((item) => item.name.toLowerCase().includes(needle));
+    const needle = lowerAscii(filter.name);
+    results = results.filter((item) => lowerAscii(item.name).includes(needle));
   }
   if (filter?.lowStock !== undefined) {
     const want = filter.lowStock;
@@ -65,9 +72,25 @@ function applyFilter(items: FoodItem[], filter?: FoodItemFilter): FoodItem[] {
 export class InMemoryFoodItemRepository implements FoodItemRepositoryPort {
   private readonly items = new Map<string, FoodItem>();
 
+  private assertNoActiveDuplicate(candidate: FoodItem): void {
+    if (candidate.disposition) return;
+    const needle = lowerAscii(candidate.name);
+    const clash = Array.from(this.items.values()).some(
+      (i) =>
+        i.id !== candidate.id &&
+        i.userId === candidate.userId &&
+        !i.disposition &&
+        i.location === candidate.location &&
+        lowerAscii(i.name) === needle,
+    );
+    if (clash) throw new ConflictError(duplicateItemMessage(candidate.name, candidate.location), 'DUPLICATE_ITEM');
+  }
+
   async save(item: FoodItem): Promise<FoodItem> {
-    this.items.set(item.id, clone(item));
-    return clone(item);
+    this.assertNoActiveDuplicate(item);
+    const stored = { ...item, version: item.version ?? 1 };
+    this.items.set(item.id, stored);
+    return clone(stored);
   }
 
   async findById(id: string, userId: string): Promise<FoodItem | null> {
@@ -84,6 +107,13 @@ export class InMemoryFoodItemRepository implements FoodItemRepositoryPort {
     const results = applyFilter(owned, filter);
     results.sort((a, b) => compareFoodItems(a, b, sort));
     return results.map(clone);
+  }
+
+  async findExpiringBefore(userId: string, before: Date): Promise<FoodItem[]> {
+    return Array.from(this.items.values())
+      .filter((item) => item.userId === userId && !item.disposition && item.bestBefore <= before)
+      .sort((a, b) => a.bestBefore.getTime() - b.bestBefore.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .map(clone);
   }
 
   async findAllPaginated(
@@ -110,23 +140,32 @@ export class InMemoryFoodItemRepository implements FoodItemRepositoryPort {
     location: Location,
     excludeId?: string,
   ): Promise<FoodItem | null> {
-    const needle = name.toLowerCase();
+    const needle = lowerAscii(name);
     const match = Array.from(this.items.values()).find(
       (item) =>
         item.userId === userId &&
         !item.disposition &&
-        item.name.toLowerCase() === needle &&
+        lowerAscii(item.name) === needle &&
         item.location === location &&
         item.id !== excludeId,
     );
     return match ? clone(match) : null;
   }
 
-  async update(id: string, userId: string, input: UpdateFoodItemInput): Promise<FoodItem | null> {
+  async update(
+    id: string,
+    userId: string,
+    input: UpdateFoodItemInput,
+    expectedVersion?: number,
+  ): Promise<FoodItem | null> {
     const existing = this.items.get(id);
     if (!existing || existing.userId !== userId || existing.disposition) return null;
+    if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+      throw new PreconditionFailedError(VERSION_MISMATCH_MESSAGE);
+    }
 
     const updated = applyUpdate(existing, input, new Date());
+    this.assertNoActiveDuplicate(updated);
 
     this.items.set(id, updated);
     return clone(updated);
@@ -136,7 +175,7 @@ export class InMemoryFoodItemRepository implements FoodItemRepositoryPort {
     const existing = this.items.get(id);
     if (!existing || existing.userId !== userId || existing.disposition) return null;
     const now = new Date();
-    const disposed: FoodItem = { ...existing, disposition: outcome, disposedAt: now, updatedAt: now };
+    const disposed: FoodItem = { ...existing, disposition: outcome, disposedAt: now, updatedAt: now, version: existing.version + 1 };
     this.items.set(id, disposed);
     return clone(disposed);
   }
@@ -148,8 +187,8 @@ export class InMemoryFoodItemRepository implements FoodItemRepositoryPort {
     const remainder = roundQuantity(existing.quantity - amount);
     const updated: FoodItem =
       remainder > 0
-        ? { ...existing, quantity: remainder, updatedAt: now }
-        : { ...existing, disposition: 'CONSUMED', disposedAt: now, updatedAt: now };
+        ? { ...existing, quantity: remainder, updatedAt: now, version: existing.version + 1 }
+        : { ...existing, disposition: 'CONSUMED', disposedAt: now, updatedAt: now, version: existing.version + 1 };
     this.items.set(id, updated);
     return clone(updated);
   }
@@ -193,24 +232,22 @@ export class InMemoryFoodItemRepository implements FoodItemRepositoryPort {
   async restore(id: string, userId: string): Promise<FoodItem | null> {
     const existing = this.items.get(id);
     if (!existing || existing.userId !== userId || !existing.disposition) return null;
-    const needle = existing.name.toLowerCase();
+    const needle = lowerAscii(existing.name);
     const clash = Array.from(this.items.values()).some(
       (i) =>
         i.id !== id &&
         i.userId === userId &&
         !i.disposition &&
         i.location === existing.location &&
-        i.name.toLowerCase() === needle,
+        lowerAscii(i.name) === needle,
     );
     if (clash) {
-      throw new ConflictError(
-        `Cannot restore: an active item named '${existing.name}' already exists in ${existing.location}`,
-      );
+      throw new ConflictError(restoreConflictMessage(existing.name, existing.location), 'DUPLICATE_ITEM');
     }
     const { disposition: _d, disposedAt: _a, ...rest } = existing;
     void _d;
     void _a;
-    const restored: FoodItem = { ...rest, updatedAt: new Date() };
+    const restored: FoodItem = { ...rest, updatedAt: new Date(), version: existing.version + 1 };
     this.items.set(id, restored);
     return clone(restored);
   }

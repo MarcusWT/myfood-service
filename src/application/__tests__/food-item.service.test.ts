@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { FoodItemService, NotFoundError, ConflictError } from '../food-item.service.js';
+import { FoodItemService } from '../food-item.service.js';
+import { NotFoundError, ConflictError } from '../../core/domain/errors.js';
 import type { FoodItemRepositoryPort } from '../../core/ports/outbound/food-item.repository.port.js';
 import type { FoodItem } from '../../core/domain/food-item.js';
 

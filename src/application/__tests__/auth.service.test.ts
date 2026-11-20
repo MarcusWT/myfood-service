@@ -1,7 +1,8 @@
+import bcrypt from 'bcrypt';
 import { describe, it, expect, beforeEach } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { AuthService, UnauthorizedError } from '../auth.service.js';
-import { ConflictError } from '../food-item.service.js';
+import { ConflictError } from '../../core/domain/errors.js';
 import { InMemoryUserRepository } from '../../adapters/outbound/persistence/user.in-memory.repository.js';
 
 const SECRET = 'test-secret-not-for-production';
@@ -22,6 +23,14 @@ describe('AuthService', () => {
 
   it('throws if constructed with an empty jwtSecret', () => {
     expect(() => new AuthService(userRepository, '', '1h')).toThrow();
+  });
+
+  it('hashes with the configured bcrypt cost', async () => {
+    const svc = new AuthService(userRepository, 'test-secret-not-for-production', '1h', 5);
+    await svc.register({ email: 'cost@example.com', password: 'password123' });
+    const stored = await userRepository.findByEmail('cost@example.com');
+    expect(bcrypt.getRounds(stored!.passwordHash)).toBe(5);
+    await expect(svc.login({ email: 'nobody@example.com', password: 'x' })).rejects.toThrow('Invalid email or password');
   });
 
   describe('register', () => {

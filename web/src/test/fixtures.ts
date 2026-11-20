@@ -15,6 +15,7 @@ export function makeItem(o: Partial<FoodItem> = {}): FoodItem {
     bestBefore: future,
     addedAt: future,
     updatedAt: future,
+    version: 1,
     ...o,
   };
 }

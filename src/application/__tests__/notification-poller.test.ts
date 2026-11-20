@@ -332,10 +332,12 @@ describe('NotificationPoller', () => {
     it('passes the notify recipient and lets per-user alert windows apply', async () => {
       const svc = new ExpiryAlertService(
         {
-          findAll: vi.fn().mockResolvedValue([
-            { id: 'near', name: 'a', bestBefore: new Date(Date.now() + 1 * 86_400_000) },
-            { id: 'far', name: 'b', bestBefore: new Date(Date.now() + 5 * 86_400_000) },
-          ]),
+          findExpiringBefore: vi.fn().mockImplementation(async (_u: string, before: Date) =>
+            [
+              { id: 'near', name: 'a', bestBefore: new Date(Date.now() + 1 * 86_400_000) },
+              { id: 'far', name: 'b', bestBefore: new Date(Date.now() + 5 * 86_400_000) },
+            ].filter((i) => i.bestBefore <= before),
+          ),
         } as never,
         { settings: { get: vi.fn().mockResolvedValue({ alertWithinDays: 2 }), upsert: vi.fn() } as never },
       );

@@ -37,6 +37,13 @@ describe('SqliteFoodItemRepository duplicate handling', () => {
     await expect(repo.update('2', 'u1', { name: 'milk' })).rejects.toThrow(ConflictError);
   });
 
+  it('a primary-key collision is not reported as a ConflictError', async () => {
+    await repo.save(make('1', 'Milk'));
+    const err = await repo.save(make('1', 'Eggs')).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(ConflictError);
+  });
+
   it('allows re-saving after dispose', async () => {
     await repo.save(make('1', 'Milk'));
     await repo.dispose('1', 'u1', 'CONSUMED');

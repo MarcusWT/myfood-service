@@ -89,21 +89,23 @@ export function buildTestApp(
     new ShoppingListService(shoppingListRepo, repo),
   );
 
-  const app = createApp(
-    foodItemController,
-    expiryAlertController,
-    recipeController,
-    shoppingSummaryController,
-    authController,
+  const app = createApp({
+    controllers: {
+      foodItem: foodItemController,
+      expiryAlert: expiryAlertController,
+      recipe: recipeController,
+      shoppingSummary: shoppingSummaryController,
+      auth: authController,
+      disposalHistory: disposalHistoryController,
+      shelfLife: shelfLifeController,
+      export: exportController,
+      shoppingList: shoppingListController,
+      settings: new SettingsController(new UserSettingsService(settingsRepo)),
+      favoriteRecipe: new FavoriteRecipeController(new FavoriteRecipeService(favoriteRepo)),
+    },
     authService,
-    healthCheckPort,
-    disposalHistoryController,
-    shelfLifeController,
-    exportController,
-    shoppingListController,
-    new SettingsController(new UserSettingsService(settingsRepo)),
-    new FavoriteRecipeController(new FavoriteRecipeService(favoriteRepo)),
-  );
+    healthCheck: healthCheckPort,
+  });
 
   return { app, repo, userRepo, recipeProvider };
 }
@@ -146,6 +148,7 @@ export async function seedFoodItem(
     bestBefore: new Date('2026-09-01T00:00:00.000Z'),
     addedAt: now,
     updatedAt: now,
+    version: 1,
     ...overrides,
   };
   return repo.save(item);

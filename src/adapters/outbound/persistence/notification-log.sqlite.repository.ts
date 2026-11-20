@@ -2,14 +2,13 @@ import Database from 'better-sqlite3';
 import { ExpiryAlert } from '../../../core/domain/expiry-alert.js';
 import { NotificationLogPort } from '../../../core/ports/outbound/notification-log.port.js';
 import { runMigrations, allMigrations } from './migrations/index.js';
+import { openDatabase } from './sqlite-connection.js';
 
 export class SqliteNotificationLogRepository implements NotificationLogPort {
   private readonly db: Database.Database;
 
   constructor(dbPath: string) {
-    this.db = new Database(dbPath);
-    this.db.pragma('busy_timeout = 5000');
-    this.db.pragma('journal_mode = WAL');
+    this.db = openDatabase(dbPath);
     runMigrations(this.db, allMigrations);
   }
 

@@ -21,19 +21,21 @@ describe('request-logger.middleware', () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
-  it('uses morgan("dev") outside the test environment', async () => {
+  it('uses morgan with a request-id format outside the test environment', async () => {
     vi.doMock('../../../../config.js', () => ({
       config: { nodeEnv: 'development' },
     }));
 
     const morganMiddleware = vi.fn();
     const morganMock = vi.fn().mockReturnValue(morganMiddleware);
+    Object.assign(morganMock, { token: vi.fn() });
     vi.doMock('morgan', () => ({ default: morganMock }));
 
     const { createRequestLogger } = await import('../request-logger.middleware.js');
     const middleware = createRequestLogger();
 
-    expect(morganMock).toHaveBeenCalledWith('dev', expect.objectContaining({ stream: expect.anything() }));
+    expect(morganMock).toHaveBeenCalledWith(
+      expect.stringContaining(':id'), expect.objectContaining({ stream: expect.anything() }));
     expect(middleware).toBe(morganMiddleware);
   });
 
@@ -43,6 +45,7 @@ describe('request-logger.middleware', () => {
     }));
 
     const morganMock = vi.fn().mockReturnValue(vi.fn());
+    Object.assign(morganMock, { token: vi.fn() });
     vi.doMock('morgan', () => ({ default: morganMock }));
 
     const { createRequestLogger } = await import('../request-logger.middleware.js');

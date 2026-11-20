@@ -60,6 +60,16 @@ describe('App (cross-cutting)', () => {
       expect(res.body).toMatchObject({ status: 'error', service: 'myfood-service' });
     });
 
+    it('returns 503 when the readiness check throws', async () => {
+      const { app } = buildTestApp(undefined, {
+        checkReadiness: vi.fn().mockRejectedValue(new Error('boom')),
+      });
+
+      const res = await request(app).get('/health/ready');
+
+      expect(res.status).toBe(503);
+    });
+
     it('does not require authentication', async () => {
       const { app } = buildTestApp();
 
@@ -103,21 +113,23 @@ describe('App (cross-cutting)', () => {
         '24h',
       );
 
-      const app = createApp(
-        new FoodItemController(throwingFoodItemService),
-        new ExpiryAlertController(noopExpiryAlertService),
-        new RecipeController(noopRecipeService),
-        new ShoppingSummaryController(noopShoppingSummaryService),
-        new AuthController(authService),
+      const app = createApp({
+        controllers: {
+          foodItem: new FoodItemController(throwingFoodItemService),
+          expiryAlert: new ExpiryAlertController(noopExpiryAlertService),
+          recipe: new RecipeController(noopRecipeService),
+          shoppingSummary: new ShoppingSummaryController(noopShoppingSummaryService),
+          auth: new AuthController(authService),
+          disposalHistory: new DisposalHistoryController({ listHistory: vi.fn(), getWasteStats: vi.fn() }),
+          shelfLife: new ShelfLifeController(),
+          export: new ExportController({ exportFoodItems: vi.fn() }),
+          shoppingList: new ShoppingListController({} as ShoppingListServicePort),
+          settings: new SettingsController({} as ConstructorParameters<typeof SettingsController>[0]),
+          favoriteRecipe: new FavoriteRecipeController({} as ConstructorParameters<typeof FavoriteRecipeController>[0]),
+        },
         authService,
-        new InMemoryHealthCheckAdapter(),
-        new DisposalHistoryController({ listHistory: vi.fn(), getWasteStats: vi.fn() }),
-        new ShelfLifeController(),
-        new ExportController({ exportFoodItems: vi.fn() }),
-        new ShoppingListController({} as ShoppingListServicePort),
-        new SettingsController({} as ConstructorParameters<typeof SettingsController>[0]),
-        new FavoriteRecipeController({} as ConstructorParameters<typeof FavoriteRecipeController>[0]),
-      );
+        healthCheck: new InMemoryHealthCheckAdapter(),
+      });
 
       const { authHeader } = await registerTestUser(app);
 
@@ -126,7 +138,11 @@ describe('App (cross-cutting)', () => {
         .set('Authorization', authHeader);
 
       expect(res.status).toBe(500);
-      expect(res.body).toEqual({ error: 'Internal Server Error' });
+      expect(res.body).toEqual({
+        error: 'Internal Server Error',
+        code: 'INTERNAL_ERROR',
+        requestId: expect.any(String),
+      });
       expect(logger.error).toHaveBeenCalled();
     });
   });

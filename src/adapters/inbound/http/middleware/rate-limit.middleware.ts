@@ -1,11 +1,21 @@
-import rateLimit from 'express-rate-limit';
-import type { RequestHandler } from 'express';
+import rateLimit, { ipKeyGenerator, type Store } from 'express-rate-limit';
+import type { Request, RequestHandler } from 'express';
+import { sendError } from '../error-handler.js';
+import { ErrorCode } from '../../../../core/domain/error-codes.js';
 import { config } from '../../../../config.js';
 
 export interface RateLimiterOptions {
   windowMs: number;
   max: number;
   message?: string;
+  keyGenerator?: (req: Request) => string;
+  skipSuccessfulRequests?: boolean;
+  /**
+   * Optional shared store. Default is the in-process MemoryStore, so counters
+   * are per-instance and reset on restart; pass e.g. a Redis store when
+   * running several replicas.
+   */
+  store?: Store;
 }
 
 /**
@@ -29,8 +39,13 @@ export function createRateLimiter(
     limit: options.max,
     standardHeaders: true,
     legacyHeaders: false,
+    ...(options.keyGenerator ? { keyGenerator: options.keyGenerator } : {}),
+    ...(options.skipSuccessfulRequests ? { skipSuccessfulRequests: true } : {}),
+    ...(options.store ? { store: options.store } : {}),
     skip: () => config.nodeEnv === 'test' && !forceEnable,
-    message: { error: options.message ?? 'Too many requests, please try again later.' },
+    handler: (_req, res) => {
+      sendError(res, 429, ErrorCode.RATE_LIMITED, options.message ?? 'Too many requests, please try again later.');
+    },
   });
 }
 
@@ -73,5 +88,35 @@ export function createRecipeRateLimiter(
       message: 'Too many recipe suggestion requests, please try again later.',
     },
     overrides,
+  );
+}
+
+/**
+ * Per-account login limiter keyed on IP + normalised email. Counts only failed
+ * logins, so the legitimate user is not locked out by their own successes.
+ * The key is derived from the request alone, so responses are identical for
+ * existing and non-existing accounts.
+ */
+export function createLoginAccountRateLimiter(
+  overrides: { forceEnable?: boolean; max?: number; windowMs?: number } = {},
+): RequestHandler {
+  const { forceEnable, max, windowMs } = overrides;
+  return createRateLimiter(
+    {
+      windowMs: windowMs ?? config.rateLimitWindowMs,
+      max: max ?? config.loginRateLimitMax,
+      message: 'Too many failed login attempts for this account, please try again later.',
+      skipSuccessfulRequests: true,
+      keyGenerator: (req) => {
+        const email = String(
+          (req.body as { email?: unknown } | undefined)?.email ?? '',
+        )
+          .trim()
+          .toLowerCase()
+          .slice(0, 254);
+        return `${ipKeyGenerator(req.ip ?? '')}|${email}`;
+      },
+    },
+    { forceEnable },
   );
 }

@@ -30,6 +30,7 @@ export function main(argv: string[], env: NodeJS.ProcessEnv = process.env): numb
     }
 
     const db = new Database(dbPath, { fileMustExist: true });
+    db.pragma('busy_timeout = 5000');
     try {
       runMigrations(db, allMigrations);
       const dryRun = values['dry-run'] === true;

@@ -98,6 +98,8 @@ compiled `dist/` — no compiler toolchain ships in the final image, and the
 container runs as an unprivileged `app` user), starts the container, and maps
 the configured `PORT` (default `3000`) to the host.
 
+SQLite runs in WAL mode with `busy_timeout = 5000`, `synchronous = NORMAL` and `foreign_keys = ON` (see the developer guide for the shared-connection and foreign-key decisions).
+
 The SQLite database file is persisted outside the container by bind-mounting `./data`
 (on the host) to `/app/data` (in the container) — data survives container restarts and
 rebuilds. The compose file also defines a `healthcheck` that polls `GET /health`.
@@ -140,6 +142,27 @@ It uses `DB_PATH` (default `./data/myfood.db`), is idempotent, and soft-discards
 ## API Reference
 
 All endpoints are prefixed with `/api/v1`.
+
+### Error responses
+
+Every error response has the same JSON shape; `error` is the human-readable message (kept as a string for backwards compatibility):
+
+```json
+{ "error": "Validation Error", "code": "VALIDATION_ERROR", "requestId": "3f2c…", "details": [{ "path": ["name"], "message": "Required" }] }
+```
+
+- `details` is present only for validation errors (`path` + `message`; no Zod internals).
+- `requestId` equals the `X-Request-Id` response header. A client-supplied `X-Request-Id` (8–128 chars of `A-Za-z0-9._-`) is echoed; otherwise a UUID is generated. The ID is included in the request log and in logged 5xx errors.
+- `code` values: `VALIDATION_ERROR`, `MALFORMED_JSON`, `PAYLOAD_TOO_LARGE`, `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `TOKEN_INVALID`, `NOT_FOUND`, `ROUTE_NOT_FOUND`, `CONFLICT`, `DUPLICATE_ITEM`, `EMAIL_TAKEN`, `LIMIT_EXCEEDED`, `RATE_LIMITED`, `PRECONDITION_FAILED`, `PRECONDITION_REQUIRED`, `UPSTREAM_ERROR`, `INTERNAL_ERROR` (catalogue in `src/core/domain/error-codes.ts`).
+
+### Optimistic concurrency and caching
+
+- Every food item has an integer `version` (starts at 1, incremented by update, consume, dispose and restore). `GET /food-items/:id` and `PATCH /food-items/:id` return it as a strong `ETag: "<version>"`.
+- `PATCH /food-items/:id` honours an optional `If-Match` header (`"<version>"` or `*`). A stale value returns `412` with code `PRECONDITION_FAILED` and changes nothing; a weak (`W/"1"`) or malformed value returns `400`. Without the header the PATCH applies unconditionally (backwards compatible). The compare is part of the repository `UPDATE ... WHERE version = ?`, so concurrent writers can't both win. `428 PRECONDITION_REQUIRED` is defined but not currently emitted.
+- `GET /food-items/:id` supports `If-None-Match` and answers `304` when unchanged. Only PATCH honours `If-Match`: consume/dispose/restore bump the version but are unguarded, and delete ignores it. A `412` response carries no `ETag`, so clients should re-GET the item to obtain the current version.
+- `GET /health/ready` returns `503` with the health body (`{status, checks...}`), not the standard `{error, code, requestId}` error envelope.
+- All `/api/v1` responses carry `Cache-Control: no-store` (health and `/api/docs*` do not). CORS exposes `ETag` and `X-Request-Id` and allows `If-Match`/`If-None-Match`.
+- The web client does not send `If-Match` yet (follow-up: send it on edit and show a refresh prompt on 412).
 
 ### Food Items
 
@@ -305,12 +328,16 @@ Non-2xx responses, timeouts and redirects count as failures. The URL is operator
 | `BODY_LIMIT` | `100kb` | Max JSON request body size |
 | `NOTIFICATION_POLL_INTERVAL_MS` | `3600000` (1h) | How often the background `NotificationPoller` checks for expiring items (ms, integer 1000–2147483647) |
 | `NOTIFICATION_WITHIN_DAYS` | falls back to `EXPIRY_ALERT_DEFAULT_DAYS` | Window used by the notification poller specifically (integer 0–3650) |
+| `SHOPPING_EXPIRING_WITHIN_DAYS` | `3` | Items expiring within this many days are included in `/shopping/summary` and shopping-list import (integer 0–3650) |
 | `NOTIFICATION_CHANNELS` | `console` | Comma-separated notification channels: `console`, `webhook` (several = fan-out; any failing channel makes the batch retry) |
 | `NOTIFICATION_WEBHOOK_URL` | — | http(s) URL receiving expiry alerts; required when `webhook` is enabled (never logged) |
 | `NOTIFICATION_WEBHOOK_SECRET` | — | Optional HMAC-SHA256 signing secret for webhook requests |
 | `NOTIFICATION_WEBHOOK_TIMEOUT_MS` | `5000` | Webhook request timeout (ms, integer 1–2147483647) |
-| `CORS_ORIGIN` | `*` | Comma-separated list of allowed CORS origins. Defaults to `*` (any origin) for dev convenience; set explicitly in shared/production environments |
-| `TRUST_PROXY` | `false` | Express `trust proxy` setting. Set to a hop count (e.g. `1`) when behind a reverse proxy/load balancer so the rate limiter sees the real client IP. Accepts `true`/`false` or a non-negative number |
+| `LOGIN_RATE_LIMIT_MAX` | `5` | Max *failed* logins per window per IP + email (integer ≥ 1); successful logins are not counted. Counters are in-memory per instance (reset on restart, not shared across replicas; use a shared store such as Redis or a gateway limit if you scale out) |
+| `BCRYPT_COST` | `12` (`4` under test) | bcrypt cost factor for new password hashes (integer 4–15). Existing hashes keep their cost |
+| `DOCS_ENABLED` | `true` | Boolean env vars accept `true\|false\|1\|0`. Set `false` to disable `/api/docs` and `/api/docs.json` |
+| `CORS_ORIGIN` | `*` | Comma-separated list of allowed CORS origins. Defaults to `*` (any origin) for dev convenience, but **must be set when `NODE_ENV=production`** (startup fails otherwise; an explicit `*` is accepted) |
+| `TRUST_PROXY` | `false` | Express `trust proxy` setting. Set to a hop count (e.g. `1`) when behind a reverse proxy/load balancer so the rate limiter sees the real client IP. Accepts `true`/`false` or a non-negative number. Only trust `X-Forwarded-For` behind a proxy that overwrites it; otherwise clients can spoof IPs and evade the login/auth limiters |
 
 Rate limiting is automatically disabled in the `test` environment (`NODE_ENV=test`) so the HTTP integration test suite isn't affected by its own rapid sequential requests.
 
@@ -336,3 +363,9 @@ npm run test:coverage
 ```bash
 npm run typecheck
 ```
+
+### Auth security notes
+
+- Passwords are limited to 72 **bytes** on registration (bcrypt ignores anything longer); login accepts up to 1024 characters so existing accounts keep working.
+- Registration returns `409` for an already-registered email, which reveals that the email exists. This is an accepted trade-off (no email verification flow); it is mitigated by the per-IP auth rate limiter, and login itself is constant-time and non-enumerating.
+- Rate-limit counters live in process memory (single-instance deployment). Running several replicas multiplies the effective limits; use a shared store or an upstream limit in that case.

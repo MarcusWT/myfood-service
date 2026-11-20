@@ -31,9 +31,8 @@ export class ExpiryAlertService implements ExpiryAlertServicePort {
     const now = new Date();
     const threshold = expiryThreshold(now, days);
 
-    const allItems = await this.repository.findAll(userId);
-    return allItems
-      .filter((item) => item.bestBefore <= threshold)
+    const items = await this.repository.findExpiringBefore(userId, threshold);
+    return items
       .map((item) => toExpiryAlert(item, now))
       .sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry);
   }

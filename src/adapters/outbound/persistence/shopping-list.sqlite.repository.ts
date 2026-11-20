@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { ShoppingListItem, UpdateShoppingListItemInput } from '../../../core/domain/shopping-list.js';
 import { ShoppingListRepositoryPort } from '../../../core/ports/outbound/shopping-list.repository.port.js';
 import { runMigrations, allMigrations } from './migrations/index.js';
+import { openDatabase } from './sqlite-connection.js';
 
 interface Row {
   id: string;
@@ -33,9 +34,7 @@ export class SqliteShoppingListRepository implements ShoppingListRepositoryPort 
   private readonly db: Database.Database;
 
   constructor(dbPath: string) {
-    this.db = new Database(dbPath);
-    this.db.pragma('busy_timeout = 5000');
-    this.db.pragma('journal_mode = WAL');
+    this.db = openDatabase(dbPath);
     runMigrations(this.db, allMigrations);
   }
 

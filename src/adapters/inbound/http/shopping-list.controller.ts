@@ -1,66 +1,43 @@
 import { z } from 'zod';
-import { Request, Response, NextFunction } from 'express';
 import { ShoppingListServicePort } from '../../../core/ports/inbound/shopping-list.service.port.js';
 import {
   CreateShoppingListItemSchema,
   UpdateShoppingListItemSchema,
 } from '../../../core/domain/shopping-list.js';
+import { asyncHandler } from './async-handler.js';
+import { getUserId } from './middleware/auth.middleware.js';
 
 const IdParamSchema = z.string().uuid();
 
 export class ShoppingListController {
   constructor(private readonly service: ShoppingListServicePort) {}
 
-  list = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      res.json(await this.service.list(req.userId!));
-    } catch (err) {
-      next(err);
-    }
-  };
+  list = asyncHandler(async (req, res) => {
+    res.json(await this.service.list(getUserId(req)));
+  });
 
-  create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const input = CreateShoppingListItemSchema.parse(req.body);
-      res.status(201).json(await this.service.add(req.userId!, input));
-    } catch (err) {
-      next(err);
-    }
-  };
+  create = asyncHandler(async (req, res) => {
+    const input = CreateShoppingListItemSchema.parse(req.body);
+    res.status(201).json(await this.service.add(getUserId(req), input));
+  });
 
-  update = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const id = IdParamSchema.parse(req.params.id);
-      const patch = UpdateShoppingListItemSchema.parse(req.body);
-      res.json(await this.service.update(req.userId!, id, patch));
-    } catch (err) {
-      next(err);
-    }
-  };
+  update = asyncHandler(async (req, res) => {
+    const id = IdParamSchema.parse(req.params.id);
+    const patch = UpdateShoppingListItemSchema.parse(req.body);
+    res.json(await this.service.update(getUserId(req), id, patch));
+  });
 
-  remove = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const id = IdParamSchema.parse(req.params.id);
-      await this.service.remove(req.userId!, id);
-      res.status(204).send();
-    } catch (err) {
-      next(err);
-    }
-  };
+  remove = asyncHandler(async (req, res) => {
+    const id = IdParamSchema.parse(req.params.id);
+    await this.service.remove(getUserId(req), id);
+    res.status(204).send();
+  });
 
-  clearChecked = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      res.json(await this.service.clearChecked(req.userId!));
-    } catch (err) {
-      next(err);
-    }
-  };
+  clearChecked = asyncHandler(async (req, res) => {
+    res.json(await this.service.clearChecked(getUserId(req)));
+  });
 
-  importFromSummary = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      res.status(201).json(await this.service.importFromSummary(req.userId!));
-    } catch (err) {
-      next(err);
-    }
-  };
+  importFromSummary = asyncHandler(async (req, res) => {
+    res.status(201).json(await this.service.importFromSummary(getUserId(req)));
+  });
 }

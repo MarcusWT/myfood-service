@@ -53,6 +53,12 @@ export const config = {
     expiryAlertDefaultDays,
     { min: 0, max: 3650 },
   ),
+  shoppingExpiringWithinDays: parseNumberEnv(
+    'SHOPPING_EXPIRING_WITHIN_DAYS',
+    process.env.SHOPPING_EXPIRING_WITHIN_DAYS,
+    3,
+    { min: 0, max: 3650 },
+  ),
   jwtSecret:
     process.env.JWT_SECRET ??
     (process.env.NODE_ENV === 'test' ? 'test-secret-not-for-production' : ''),
@@ -64,6 +70,9 @@ export const config = {
   }),
   rateLimitMax: parseNumberEnv('RATE_LIMIT_MAX', process.env.RATE_LIMIT_MAX, 200, { min: 1 }),
   authRateLimitMax: parseNumberEnv('AUTH_RATE_LIMIT_MAX', process.env.AUTH_RATE_LIMIT_MAX, 10, { min: 1 }),
+  loginRateLimitMax: parseNumberEnv('LOGIN_RATE_LIMIT_MAX', process.env.LOGIN_RATE_LIMIT_MAX, 5, { min: 1 }),
+  bcryptCost: parseNumberEnv('BCRYPT_COST', process.env.BCRYPT_COST, process.env.NODE_ENV === 'test' ? 4 : 12, { min: 4, max: 15 }),
+  docsEnabled: parseBooleanEnv('DOCS_ENABLED', process.env.DOCS_ENABLED, true),
   recipeRateLimitMax: parseNumberEnv('RECIPE_RATE_LIMIT_MAX', process.env.RECIPE_RATE_LIMIT_MAX, 20, { min: 1 }),
   bodyLimit: process.env.BODY_LIMIT ?? '100kb',
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
@@ -95,6 +104,14 @@ function parseNotificationChannels(raw: string | undefined): string[] {
     }
   }
   return names.length > 0 ? names : ['console'];
+}
+
+function parseBooleanEnv(name: string, value: string | undefined, fallback: boolean): boolean {
+  if (value === undefined || value.trim() === '') return fallback;
+  const v = value.trim().toLowerCase();
+  if (v === 'true' || v === '1') return true;
+  if (v === 'false' || v === '0') return false;
+  throw new Error(`[Config] ${name} must be 'true' or 'false' (got '${value}').`);
 }
 
 function parseTrustProxy(value: string | undefined): boolean | number {
@@ -160,6 +177,12 @@ if (config.notificationChannels.includes('webhook')) {
       '[Config] NOTIFICATION_WEBHOOK_SECRET is empty; webhook payloads will be sent unsigned.',
     );
   }
+}
+
+if (config.nodeEnv === 'production' && !process.env.CORS_ORIGIN?.trim()) {
+  throw new Error(
+    '[Config] CORS_ORIGIN must be set in production (comma-separated origin allow-list; use "*" explicitly to allow any origin).',
+  );
 }
 
 if (config.corsOrigin === '*' && config.nodeEnv !== 'test') {

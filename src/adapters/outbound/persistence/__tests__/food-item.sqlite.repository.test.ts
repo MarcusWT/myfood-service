@@ -388,3 +388,12 @@ describe('SqliteFoodItemRepository', () => {
     });
   });
 });
+
+describe('SqliteFoodItemRepository.ping', () => {
+  it('succeeds on an open connection and throws once closed', () => {
+    const repo = new SqliteFoodItemRepository(':memory:');
+    expect(() => repo.ping()).not.toThrow();
+    repo.close();
+    expect(() => repo.ping()).toThrow();
+  });
+});

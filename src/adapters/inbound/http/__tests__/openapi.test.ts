@@ -28,6 +28,45 @@ describe('OpenAPI documentation', () => {
     });
   });
 
+  describe('route inventory', () => {
+    it('matches the expected path + method projection (update the snapshot when routes change, then regenerate web/src/api/schema.d.ts)', async () => {
+      const { app } = buildTestApp();
+      const res = await request(app).get('/api/docs.json');
+      const projection = Object.entries(res.body.paths as Record<string, Record<string, unknown>>)
+        .map(([p, ops]) => `${Object.keys(ops).sort().join(',').toUpperCase()} ${p}`)
+        .sort();
+      expect(projection).toMatchInlineSnapshot(`
+        [
+          "DELETE,GET,PATCH /food-items/{id}",
+          "DELETE,PATCH /shopping/list/{id}",
+          "DELETE,PUT /recipes/favorites/{recipeId}",
+          "GET /alerts/expiry",
+          "GET /auth/me",
+          "GET /food-items/export",
+          "GET /food-items/history",
+          "GET /food-items/shelf-life",
+          "GET /food-items/shelf-life/table",
+          "GET /health",
+          "GET /health/ready",
+          "GET /recipes/favorites",
+          "GET /recipes/suggestions",
+          "GET /shopping/summary",
+          "GET /stats/waste",
+          "GET,POST /food-items",
+          "GET,POST /shopping/list",
+          "GET,PUT /settings",
+          "POST /auth/login",
+          "POST /auth/register",
+          "POST /food-items/{id}/consume",
+          "POST /food-items/{id}/dispose",
+          "POST /food-items/{id}/restore",
+          "POST /shopping/list/clear-checked",
+          "POST /shopping/list/import",
+        ]
+      `);
+    });
+  });
+
   describe('food item request schemas', () => {
     it('documents bestBefore format and nullable notes/minimumQuantity on PATCH', async () => {
       const { app } = buildTestApp();
@@ -62,5 +101,20 @@ describe('OpenAPI documentation', () => {
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/html/);
     });
+  });
+});
+
+describe('DOCS_ENABLED=false', () => {
+  it('does not serve the docs routes', async () => {
+    const { config } = await import('../../../../config.js');
+    const mutable = config as { docsEnabled: boolean };
+    mutable.docsEnabled = false;
+    try {
+      const { app } = buildTestApp();
+      expect((await request(app).get('/api/docs.json')).status).toBe(404);
+      expect((await request(app).get('/api/docs/')).status).toBe(404);
+    } finally {
+      mutable.docsEnabled = true;
+    }
   });
 });

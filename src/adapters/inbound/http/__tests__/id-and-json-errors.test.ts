@@ -22,7 +22,11 @@ describe('malformed JSON and id params', () => {
       .set('Content-Type', 'application/json')
       .send('{"email":"a@b.com","password":"hunter2-secret"');
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: 'Malformed JSON' });
+    expect(res.body).toEqual({
+      error: 'Malformed JSON',
+      code: 'MALFORMED_JSON',
+      requestId: expect.any(String),
+    });
     expect(JSON.stringify(res.body)).not.toContain('hunter2-secret');
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
@@ -54,6 +58,6 @@ describe('malformed JSON and id params', () => {
     const status = vi.fn().mockReturnValue({ json });
     errorHandler(new ConflictError('dup'), {} as never, { status } as never, vi.fn());
     expect(status).toHaveBeenCalledWith(409);
-    expect(json).toHaveBeenCalledWith({ error: 'dup' });
+    expect(json).toHaveBeenCalledWith({ error: 'dup', code: 'CONFLICT' });
   });
 });

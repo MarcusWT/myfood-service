@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuthServicePort } from '../../../../core/ports/inbound/auth.port.js';
+import { sendError } from '../error-handler.js';
 import { UnauthorizedError } from '../../../../application/auth.service.js';
 
 /**
@@ -15,6 +16,12 @@ declare global {
   }
 }
 
+/** Returns the authenticated user id; `requireAuth` must have run earlier on the route. */
+export function getUserId(req: Request): string {
+  if (!req.userId) throw new UnauthorizedError('Authentication required');
+  return req.userId;
+}
+
 export function createAuthMiddleware(authService: AuthServicePort) {
   return async function authMiddleware(
     req: Request,
@@ -23,7 +30,7 @@ export function createAuthMiddleware(authService: AuthServicePort) {
   ): Promise<void> {
     const header = req.headers.authorization;
     if (!header || !header.startsWith('Bearer ')) {
-      res.status(401).json({ error: 'Missing or invalid Authorization header' });
+      sendError(res, 401, 'UNAUTHORIZED', 'Missing or invalid Authorization header');
       return;
     }
 
@@ -34,7 +41,7 @@ export function createAuthMiddleware(authService: AuthServicePort) {
       next();
     } catch (err) {
       if (err instanceof UnauthorizedError) {
-        res.status(401).json({ error: err.message });
+        sendError(res, 401, err.code, err.message);
         return;
       }
       next(err);

@@ -15,18 +15,21 @@ export interface ShoppingSummary {
   byCategory: Record<string, ShoppingItem[]>;
 }
 
+export const DEFAULT_SHOPPING_EXPIRING_WITHIN_DAYS = 3;
+
 /**
  * Builds a shopping summary from a list of food items.
- * Includes items that are expired, expiring within 3 days, or below their
+ * Includes items that are expired, expiring within `withinDays` (default 3), or below their
  * user-defined minimum quantity (low stock). When an item is both expiring
  * and low on stock, the expiry-related reason takes precedence.
  */
 export function buildShoppingSummary(
   items: FoodItem[],
   now: Date = new Date(),
+  withinDays: number = DEFAULT_SHOPPING_EXPIRING_WITHIN_DAYS,
 ): ShoppingSummary {
   const threshold = new Date(now);
-  threshold.setDate(threshold.getDate() + 3);
+  threshold.setDate(threshold.getDate() + withinDays);
 
   const shoppingItems: ShoppingItem[] = items
     .filter((item) => item.bestBefore <= threshold || isLowStock(item))

@@ -97,6 +97,25 @@ describe('request body size limit', () => {
     const res = await request(app).post('/api/v1/auth/register').send(bigPayload);
 
     expect(res.status).toBe(413);
-    expect(res.body).toEqual({ error: expect.any(String) });
+    expect(res.body).toMatchObject({ error: expect.any(String), code: 'PAYLOAD_TOO_LARGE' });
+  });
+});
+
+describe('createRateLimiter 429 body', () => {
+  it('returns the structured error shape with a request id', async () => {
+    const { requestId } = await import('../request-id.middleware.js');
+    const { createRateLimiter } = await import('../rate-limit.middleware.js');
+    const app = express();
+    app.use(requestId());
+    app.use(createRateLimiter({ windowMs: 60_000, max: 1 }, { forceEnable: true }));
+    app.get('/ping', (_req, res) => res.json({ ok: true }));
+    await request(app).get('/ping').expect(200);
+    const res = await request(app).get('/ping');
+    expect(res.status).toBe(429);
+    expect(res.body).toEqual({
+      error: 'Too many requests, please try again later.',
+      code: 'RATE_LIMITED',
+      requestId: res.headers['x-request-id'],
+    });
   });
 });

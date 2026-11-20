@@ -20,7 +20,8 @@ export function generateOpenApiDocument(): ReturnType<OpenApiGeneratorV3['genera
       info: {
         title: pkg.name,
         version: pkg.version,
-        description: 'Backend service for tracking food stock and expiry',
+        description:
+          'Backend service for tracking food stock and expiry. All /api/v1 responses are sent with `Cache-Control: no-store`.',
       },
       servers: [{ url: '/api/v1' }],
     });

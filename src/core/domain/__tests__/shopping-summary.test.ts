@@ -83,4 +83,13 @@ describe('buildShoppingSummary', () => {
     expect(summary.totalItems).toBe(2);
     expect(Object.keys(summary.byCategory).sort()).toEqual(['DAIRY', 'FRUITS']);
   });
+
+  it('uses a configurable expiring window', () => {
+    const item = makeItem({ bestBefore: new Date('2026-08-18T00:00:00.000Z') });
+    expect(buildShoppingSummary([item], now).totalItems).toBe(0);
+    expect(buildShoppingSummary([item], now, 3).totalItems).toBe(0);
+    expect(buildShoppingSummary([item], now, 7).totalItems).toBe(1);
+    const soon = makeItem({ bestBefore: new Date('2026-08-14T00:00:00.000Z') });
+    expect(buildShoppingSummary([soon], now, 0).totalItems).toBe(0);
+  });
 });

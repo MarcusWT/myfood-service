@@ -11,6 +11,8 @@ import { createUserSettingsMigration } from './009-create-user-settings.js';
 import { createFavoriteRecipesMigration } from './011-create-favorite-recipes.js';
 import { createShoppingListItemsMigration } from './010-create-shopping-list-items.js';
 import { addChannelToNotificationsSentMigration } from './012-add-channel-to-notifications-sent.js';
+import { indexFoodItemsBestBeforeMigration } from './013-index-food-items-best-before.js';
+import { addFoodItemVersionMigration } from './015-add-food-item-version.js';
 
 export type { Migration };
 export { runMigrations } from './migration-runner.js';
@@ -38,4 +40,6 @@ export const allMigrations: Migration[] = [
   createShoppingListItemsMigration,
   createFavoriteRecipesMigration,
   addChannelToNotificationsSentMigration,
+  indexFoodItemsBestBeforeMigration,
+  addFoodItemVersionMigration,
 ];

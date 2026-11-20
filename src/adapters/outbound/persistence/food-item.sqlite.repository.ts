@@ -4,9 +4,10 @@ import { Location } from '../../../core/domain/value-objects.js';
 import { PaginatedResult, PaginationInput, paginate } from '../../../core/domain/pagination.js';
 import { HistoryFilter, DisposalStatsRow, WasteStatsRange } from '../../../core/domain/disposal-history.js';
 import { FoodItemRepositoryPort } from '../../../core/ports/outbound/food-item.repository.port.js';
-import { ConflictError } from '../../../core/domain/errors.js';
+import { ConflictError, PreconditionFailedError, VERSION_MISMATCH_MESSAGE, duplicateItemMessage, restoreConflictMessage } from '../../../core/domain/errors.js';
 import { isUniqueViolation } from './sqlite-errors.js';
 import { runMigrations, allMigrations } from './migrations/index.js';
+import { openDatabase } from './sqlite-connection.js';
 
 interface FoodItemRow {
   id: string;
@@ -23,12 +24,16 @@ interface FoodItemRow {
   minimum_quantity: number | null;
   disposition: string | null;
   disposed_at: string | null;
+  version: number;
 }
 
 function rowToFoodItem(row: FoodItemRow): FoodItem {
+  if (row.user_id == null) {
+    throw new Error(`Invariant violated: food_items row '${row.id}' has no user_id`);
+  }
   return {
     id: row.id,
-    userId: row.user_id ?? '',
+    userId: row.user_id,
     name: row.name,
     quantity: row.quantity,
     unit: row.unit as FoodItem['unit'],
@@ -41,13 +46,11 @@ function rowToFoodItem(row: FoodItemRow): FoodItem {
     minimumQuantity: row.minimum_quantity ?? undefined,
     disposition: (row.disposition as DisposalOutcome | null) ?? undefined,
     disposedAt: row.disposed_at ? new Date(row.disposed_at) : undefined,
+    version: row.version,
   };
 }
 
 const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (c) => `\\${c}`);
-
-const duplicateMessage = (name: string, location: string): string =>
-  `An item named '${name}' already exists in ${location}`;
 
 function buildWhereClause(
   userId: string,
@@ -104,13 +107,15 @@ function buildOrderBy(sort: FoodItemSortInput): string {
   return `ORDER BY ${SORT_COLUMNS[sort.sort]} ${dir}, id ASC`;
 }
 
+export const FIND_EXPIRING_BEFORE_SQL = `SELECT * FROM food_items
+  WHERE user_id = ? AND disposition IS NULL AND best_before <= ?
+  ORDER BY best_before ASC, id ASC`;
+
 export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
   private readonly db: Database.Database;
 
   constructor(dbPath: string) {
-    this.db = new Database(dbPath);
-    this.db.pragma('busy_timeout = 5000');
-    this.db.pragma('journal_mode = WAL');
+    this.db = openDatabase(dbPath);
     runMigrations(this.db, allMigrations);
     // Runs after migrations commit (by design): the schema change that adds
     // `user_id` needs to already be in place for the remediation SQL in the
@@ -120,14 +125,9 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
     this.assertNoOrphanedUserIdRows();
   }
 
-  /**
-   * Exposes the underlying `better-sqlite3` connection for cross-cutting
-   * concerns that need direct DB access (e.g. a readiness health check).
-   * Kept read-only in intent — callers should not run mutating statements
-   * through this escape hatch.
-   */
-  getConnection(): Database.Database {
-    return this.db;
+  /** Throws if the underlying connection is unusable (used by the readiness check). */
+  ping(): void {
+    this.db.prepare('SELECT 1').get();
   }
 
   private assertNoOrphanedUserIdRows(): void {
@@ -159,8 +159,8 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
     try {
     this.db
       .prepare(
-        `INSERT INTO food_items (id, user_id, name, quantity, unit, location, category, best_before, added_at, updated_at, notes, minimum_quantity)
-         VALUES (@id, @user_id, @name, @quantity, @unit, @location, @category, @best_before, @added_at, @updated_at, @notes, @minimum_quantity)`,
+        `INSERT INTO food_items (id, user_id, name, quantity, unit, location, category, best_before, added_at, updated_at, notes, minimum_quantity, version)
+         VALUES (@id, @user_id, @name, @quantity, @unit, @location, @category, @best_before, @added_at, @updated_at, @notes, @minimum_quantity, @version)`,
       )
       .run({
         id: item.id,
@@ -175,12 +175,13 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
         updated_at: item.updatedAt.toISOString(),
         notes: item.notes ?? null,
         minimum_quantity: item.minimumQuantity ?? null,
+        version: item.version ?? 1,
       });
     } catch (err) {
-      if (isUniqueViolation(err)) throw new ConflictError(duplicateMessage(item.name, item.location));
+      if (isUniqueViolation(err)) throw new ConflictError(duplicateItemMessage(item.name, item.location), 'DUPLICATE_ITEM');
       throw err;
     }
-    return item;
+    return { ...item, version: item.version ?? 1 };
   }
 
   async findById(id: string, userId: string): Promise<FoodItem | null> {
@@ -200,6 +201,11 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
       .prepare(`SELECT * FROM food_items ${where} ${buildOrderBy(sort)}`)
       .all(params) as FoodItemRow[];
 
+    return rows.map(rowToFoodItem);
+  }
+
+  async findExpiringBefore(userId: string, before: Date): Promise<FoodItem[]> {
+    const rows = this.db.prepare(FIND_EXPIRING_BEFORE_SQL).all(userId, before.toISOString()) as FoodItemRow[];
     return rows.map(rowToFoodItem);
   }
 
@@ -239,7 +245,12 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
     return row ? rowToFoodItem(row) : null;
   }
 
-  async update(id: string, userId: string, input: UpdateFoodItemInput): Promise<FoodItem | null> {
+  async update(
+    id: string,
+    userId: string,
+    input: UpdateFoodItemInput,
+    expectedVersion?: number,
+  ): Promise<FoodItem | null> {
     let row: FoodItemRow | undefined;
     try {
       row = this.db
@@ -253,8 +264,10 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
                best_before = COALESCE(@best_before, best_before),
                notes = CASE WHEN @set_notes = 1 THEN @notes ELSE notes END,
                minimum_quantity = CASE WHEN @set_min = 1 THEN @minimum_quantity ELSE minimum_quantity END,
-               updated_at = @updated_at
+               updated_at = @updated_at,
+               version = version + 1
            WHERE id = @id AND user_id = @user_id AND disposition IS NULL
+             AND (@expected_version IS NULL OR version = @expected_version)
            RETURNING *`,
         )
         .get({
@@ -271,16 +284,24 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
           set_min: input.minimumQuantity !== undefined ? 1 : 0,
           minimum_quantity: input.minimumQuantity ?? null,
           updated_at: new Date().toISOString(),
+          expected_version: expectedVersion ?? null,
         }) as FoodItemRow | undefined;
     } catch (err) {
       if (isUniqueViolation(err)) {
         throw new ConflictError(
           input.name !== undefined && input.location !== undefined
-            ? duplicateMessage(input.name, input.location)
+            ? duplicateItemMessage(input.name, input.location)
             : 'An item with that name already exists in that location',
+          'DUPLICATE_ITEM',
         );
       }
       throw err;
+    }
+    if (!row && expectedVersion !== undefined) {
+      const exists = this.db
+        .prepare('SELECT 1 FROM food_items WHERE id = ? AND user_id = ? AND disposition IS NULL')
+        .get(id, userId);
+      if (exists) throw new PreconditionFailedError(VERSION_MISMATCH_MESSAGE);
     }
     return row ? rowToFoodItem(row) : null;
   }
@@ -289,7 +310,8 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
     const now = new Date().toISOString();
     const result = this.db
       .prepare(
-        `UPDATE food_items SET disposition = @outcome, disposed_at = @now, updated_at = @now
+        `UPDATE food_items SET disposition = @outcome, disposed_at = @now, updated_at = @now,
+             version = version + 1
          WHERE id = @id AND user_id = @userId AND disposition IS NULL`,
       )
       .run({ outcome, now, id, userId });
@@ -308,7 +330,8 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
          SET quantity = CASE WHEN ROUND(quantity - @amount, 6) > 0 THEN ROUND(quantity - @amount, 6) ELSE quantity END,
              disposition = CASE WHEN ROUND(quantity - @amount, 6) > 0 THEN NULL ELSE 'CONSUMED' END,
              disposed_at = CASE WHEN ROUND(quantity - @amount, 6) > 0 THEN NULL ELSE @now END,
-             updated_at = @now
+             updated_at = @now,
+             version = version + 1
          WHERE id = @id AND user_id = @userId AND disposition IS NULL
          RETURNING *`,
       )
@@ -359,7 +382,8 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
     try {
       const row = this.db
         .prepare(
-          `UPDATE food_items SET disposition = NULL, disposed_at = NULL, updated_at = @now
+          `UPDATE food_items SET disposition = NULL, disposed_at = NULL, updated_at = @now,
+               version = version + 1
            WHERE id = @id AND user_id = @userId AND disposition IS NOT NULL
            RETURNING *`,
         )
@@ -372,8 +396,9 @@ export class SqliteFoodItemRepository implements FoodItemRepositoryPort {
           .get(id, userId) as { name: string; location: string } | undefined;
         throw new ConflictError(
           existing
-            ? `Cannot restore: an active item named '${existing.name}' already exists in ${existing.location}`
+            ? restoreConflictMessage(existing.name, existing.location)
             : 'Cannot restore: an active item with the same name already exists in that location',
+          'DUPLICATE_ITEM',
         );
       }
       throw err;

@@ -9,6 +9,8 @@ services:
       - .env
     environment:
       TRUST_PROXY: "1"
+      # CORS_ORIGIN is substituted from the host shell/.env, not from the container env
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:${WEB_PORT:-8080}}
     volumes:
       - ./data:/app/data
     healthcheck:

@@ -76,7 +76,7 @@ const userRepository: UserRepositoryPort =
 const healthCheckPort: HealthCheckPort =
   config.dbPath === ':memory:' || !(foodItemRepository instanceof SqliteFoodItemRepository)
     ? new InMemoryHealthCheckAdapter()
-    : new SqliteHealthCheckAdapter(foodItemRepository.getConnection());
+    : new SqliteHealthCheckAdapter(foodItemRepository);
 const recipeProvider = new SpoonacularRecipeAdapter(config.spoonacularApiKey, {
   searchTimeoutMs: config.spoonacularTimeoutMs,
   enrichmentTimeoutMs: config.spoonacularEnrichmentTimeoutMs,
@@ -103,8 +103,8 @@ const recipeService = new RecipeService(foodItemRepository, recipeProvider, {
   favorites: favoriteRecipeRepository,
   defaultAlertDays: config.expiryAlertDefaultDays,
 });
-const shoppingSummaryService = new ShoppingSummaryService(foodItemRepository);
-const authService = new AuthService(userRepository, config.jwtSecret, config.jwtExpiresIn);
+const shoppingSummaryService = new ShoppingSummaryService(foodItemRepository, config.shoppingExpiringWithinDays);
+const authService = new AuthService(userRepository, config.jwtSecret, config.jwtExpiresIn, config.bcryptCost);
 
 const foodItemController = new FoodItemController(foodItemService);
 const expiryAlertController = new ExpiryAlertController(expiryAlertService);
@@ -121,7 +121,11 @@ const shoppingListRepository: ShoppingListRepositoryPort =
 const shelfLifeController = new ShelfLifeController();
 const exportController = new ExportController(new ExportService(foodItemRepository));
 const shoppingListController = new ShoppingListController(
-  new ShoppingListService(shoppingListRepository, foodItemRepository),
+  new ShoppingListService(
+    shoppingListRepository,
+    foodItemRepository,
+    config.shoppingExpiringWithinDays,
+  ),
 );
 
 const settingsController = new SettingsController(new UserSettingsService(userSettingsRepository));
@@ -129,21 +133,23 @@ const favoriteRecipeController = new FavoriteRecipeController(
   new FavoriteRecipeService(favoriteRecipeRepository),
 );
 
-const app = createApp(
-  foodItemController,
-  expiryAlertController,
-  recipeController,
-  shoppingSummaryController,
-  authController,
+const app = createApp({
+  controllers: {
+    foodItem: foodItemController,
+    expiryAlert: expiryAlertController,
+    recipe: recipeController,
+    shoppingSummary: shoppingSummaryController,
+    auth: authController,
+    disposalHistory: disposalHistoryController,
+    shelfLife: shelfLifeController,
+    export: exportController,
+    shoppingList: shoppingListController,
+    settings: settingsController,
+    favoriteRecipe: favoriteRecipeController,
+  },
   authService,
-  healthCheckPort,
-  disposalHistoryController,
-  shelfLifeController,
-  exportController,
-  shoppingListController,
-  settingsController,
-  favoriteRecipeController,
-);
+  healthCheck: healthCheckPort,
+});
 
 const notificationLog: NotificationLogPort =
   config.dbPath === ':memory:'

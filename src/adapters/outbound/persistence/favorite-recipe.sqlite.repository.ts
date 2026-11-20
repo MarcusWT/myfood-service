@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { FavoriteRecipe } from '../../../core/domain/favorite-recipe.js';
 import { FavoriteRecipeRepositoryPort } from '../../../core/ports/outbound/favorite-recipe.repository.port.js';
 import { runMigrations, allMigrations } from './migrations/index.js';
+import { openDatabase } from './sqlite-connection.js';
 
 interface Row {
   recipe_id: number;
@@ -25,9 +26,7 @@ export class SqliteFavoriteRecipeRepository implements FavoriteRecipeRepositoryP
   private readonly db: Database.Database;
 
   constructor(dbPath: string) {
-    this.db = new Database(dbPath);
-    this.db.pragma('busy_timeout = 5000');
-    this.db.pragma('journal_mode = WAL');
+    this.db = openDatabase(dbPath);
     runMigrations(this.db, allMigrations);
   }
 

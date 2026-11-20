@@ -17,7 +17,11 @@ import { MAIN_CONTENT_ID } from '@/shell/constants';
 
 const schema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(200),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(200)
+    .refine((p) => new TextEncoder().encode(p).length <= 72, 'Password must be at most 72 bytes'),
 });
 type Values = z.infer<typeof schema>;
 

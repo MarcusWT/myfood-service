@@ -78,6 +78,7 @@ export const FoodItemSchema = z.object({
   minimumQuantity: z.number().nonnegative().max(MAX_QUANTITY).optional(),
   disposition: DisposalOutcomeSchema.optional(),
   disposedAt: z.coerce.date().optional(),
+  version: z.number().int().positive(),
 });
 
 export type FoodItem = z.infer<typeof FoodItemSchema>;
@@ -89,6 +90,7 @@ export const CreateFoodItemSchema = FoodItemSchema.omit({
   updatedAt: true,
   disposition: true,
   disposedAt: true,
+  version: true,
 })
   .extend({ bestBefore: StrictIsoDateSchema })
   .refine((data) => !(data.bestBefore instanceof Date) || data.bestBefore.getTime() > Date.now(), {
@@ -104,6 +106,7 @@ export const UpdateFoodItemSchema = FoodItemSchema.omit({
   updatedAt: true,
   disposition: true,
   disposedAt: true,
+  version: true,
 })
   .extend({
     bestBefore: StrictIsoDateSchema,
@@ -120,7 +123,7 @@ export type UpdateFoodItemInput = z.infer<typeof UpdateFoodItemSchema>;
 export function applyUpdate(existing: FoodItem, input: UpdateFoodItemInput, now: Date): FoodItem {
   const { notes, minimumQuantity, ...rest } = input;
   const defined = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
-  const updated: FoodItem = { ...existing, ...defined, updatedAt: now };
+  const updated: FoodItem = { ...existing, ...defined, updatedAt: now, version: existing.version + 1 };
   if (notes === null) delete updated.notes;
   else if (notes !== undefined) updated.notes = notes;
   if (minimumQuantity === null) delete updated.minimumQuantity;

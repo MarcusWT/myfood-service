@@ -1,23 +1,18 @@
+import type { ErrorCode } from '../core/domain/error-codes.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import { RegisterInput, LoginInput, User, PublicUser, toPublicUser } from '../core/domain/user.js';
 import { AuthServicePort, AuthResult } from '../core/ports/inbound/auth.port.js';
 import { UserRepositoryPort } from '../core/ports/outbound/user-repository.port.js';
-import { ConflictError } from './food-item.service.js';
-
-const SALT_ROUNDS = 10;
-
-// A precomputed bcrypt hash of a random, unknown value. Used to perform a
-// dummy comparison when the email lookup fails, so that login takes roughly
-// the same amount of time whether or not the account exists — preventing
-// user enumeration via response timing.
-const DUMMY_PASSWORD_HASH =
-  '$2b$10$CwTycUXWue0Thq9StjUM0uJ8n1r/Su/vYmLxYw1pPJqPqYA9U9Lty';
+import { ConflictError } from '../core/domain/errors.js';
 
 export class UnauthorizedError extends Error {
-  constructor(message: string) {
+  readonly code: ErrorCode;
+
+  constructor(message: string, code: ErrorCode = 'UNAUTHORIZED') {
     super(message);
+    this.code = code;
     this.name = 'UnauthorizedError';
   }
 }
@@ -27,25 +22,31 @@ const JWT_ISSUER = 'myfood-service';
 const JWT_AUDIENCE = 'myfood-api';
 
 export class AuthService implements AuthServicePort {
+  private readonly dummyPasswordHash: string;
+
   constructor(
     private readonly userRepository: UserRepositoryPort,
     private readonly jwtSecret: string,
     private readonly jwtExpiresIn: string,
+    private readonly bcryptCost: number = 10,
   ) {
     if (!jwtSecret) {
       throw new Error(
         'AuthService requires a non-empty jwtSecret; refusing to sign/verify tokens with an empty secret.',
       );
     }
+    // Hash of a random unknown value at the configured cost, so a login for an
+    // unknown email costs the same as a real comparison (anti-enumeration timing).
+    this.dummyPasswordHash = bcrypt.hashSync(uuidv4(), bcryptCost);
   }
 
   async register(input: RegisterInput): Promise<AuthResult> {
     const existing = await this.userRepository.findByEmail(input.email);
     if (existing) {
-      throw new ConflictError(`A user with email '${input.email}' already exists`);
+      throw new ConflictError(`A user with email '${input.email}' already exists`, 'EMAIL_TAKEN');
     }
 
-    const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+    const passwordHash = await bcrypt.hash(input.password, this.bcryptCost);
     const user: User = {
       id: uuidv4(),
       email: input.email,
@@ -59,11 +60,11 @@ export class AuthService implements AuthServicePort {
 
   async login(input: LoginInput): Promise<AuthResult> {
     const user = await this.userRepository.findByEmail(input.email);
-    const passwordHash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
+    const passwordHash = user?.passwordHash ?? this.dummyPasswordHash;
     const valid = await bcrypt.compare(input.password, passwordHash);
 
     if (!user || !valid) {
-      throw new UnauthorizedError('Invalid email or password');
+      throw new UnauthorizedError('Invalid email or password', 'INVALID_CREDENTIALS');
     }
 
     const token = this.signToken(user.id);
@@ -78,11 +79,11 @@ export class AuthService implements AuthServicePort {
         audience: JWT_AUDIENCE,
       });
       if (typeof payload === 'string' || typeof payload.sub !== 'string' || !payload.sub) {
-        throw new UnauthorizedError('Invalid or expired token');
+        throw new UnauthorizedError('Invalid or expired token', 'TOKEN_INVALID');
       }
       return payload.sub;
     } catch {
-      throw new UnauthorizedError('Invalid or expired token');
+      throw new UnauthorizedError('Invalid or expired token', 'TOKEN_INVALID');
     }
   }
 

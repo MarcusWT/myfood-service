@@ -67,4 +67,16 @@ describe('ShoppingListService', () => {
     await expect(svc.update(U, id, { checked: true })).rejects.toBeInstanceOf(NotFoundError);
     await expect(svc.remove(U, id)).rejects.toBeInstanceOf(NotFoundError);
   });
+
+  it('importFromSummary honours the configured expiring window', async () => {
+    const soon = new Date(Date.now() + 5 * 86_400_000);
+    await food.save({
+      id: '33333333-3333-3333-3333-333333333333', userId: U, name: 'Yogurt', quantity: 1, unit: 'UNITS',
+      location: 'FRIDGE', category: 'DAIRY', bestBefore: soon, addedAt: new Date(), updatedAt: new Date(),
+    });
+    const narrow = new ShoppingListService(new InMemoryShoppingListRepository(), food);
+    const wide = new ShoppingListService(new InMemoryShoppingListRepository(), food, 7);
+    expect(await narrow.importFromSummary(U)).toHaveLength(0);
+    expect(await wide.importFromSummary(U)).toHaveLength(1);
+  });
 });

@@ -1,24 +1,17 @@
-import { Request, Response, NextFunction } from 'express';
 import { UserSettingsSchema } from '../../../core/domain/user-settings.js';
 import { UserSettingsServicePort } from '../../../core/ports/inbound/user-settings.service.port.js';
+import { asyncHandler } from './async-handler.js';
+import { getUserId } from './middleware/auth.middleware.js';
 
 export class SettingsController {
   constructor(private readonly service: UserSettingsServicePort) {}
 
-  getSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      res.json(await this.service.getSettings(req.userId!));
-    } catch (err) {
-      next(err);
-    }
-  };
+  getSettings = asyncHandler(async (req, res) => {
+    res.json(await this.service.getSettings(getUserId(req)));
+  });
 
-  updateSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const settings = UserSettingsSchema.parse(req.body);
-      res.json(await this.service.updateSettings(req.userId!, settings));
-    } catch (err) {
-      next(err);
-    }
-  };
+  updateSettings = asyncHandler(async (req, res) => {
+    const settings = UserSettingsSchema.parse(req.body);
+    res.json(await this.service.updateSettings(getUserId(req), settings));
+  });
 }

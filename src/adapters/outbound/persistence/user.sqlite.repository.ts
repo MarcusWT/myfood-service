@@ -4,6 +4,7 @@ import { UserRepositoryPort } from '../../../core/ports/outbound/user-repository
 import { ConflictError } from '../../../core/domain/errors.js';
 import { isUniqueViolation } from './sqlite-errors.js';
 import { runMigrations, allMigrations } from './migrations/index.js';
+import { openDatabase } from './sqlite-connection.js';
 
 interface UserRow {
   id: string;
@@ -25,9 +26,7 @@ export class SqliteUserRepository implements UserRepositoryPort {
   private readonly db: Database.Database;
 
   constructor(dbPath: string) {
-    this.db = new Database(dbPath);
-    this.db.pragma('busy_timeout = 5000');
-    this.db.pragma('journal_mode = WAL');
+    this.db = openDatabase(dbPath);
     runMigrations(this.db, allMigrations);
   }
 
@@ -46,21 +45,26 @@ export class SqliteUserRepository implements UserRepositoryPort {
   }
 
   async create(user: User): Promise<User> {
+    // The UNIQUE index on email is BINARY (case-sensitive), so check case-insensitively first.
+    const taken = this.db.prepare('SELECT 1 FROM users WHERE lower(email) = lower(?)').get(user.email);
+    if (taken) {
+      throw new ConflictError(`A user with email '${user.email}' already exists`, 'EMAIL_TAKEN');
+    }
     try {
-    this.db
-      .prepare(
-        `INSERT INTO users (id, email, password_hash, created_at)
-         VALUES (@id, @email, @password_hash, @created_at)`,
-      )
-      .run({
-        id: user.id,
-        email: user.email,
-        password_hash: user.passwordHash,
-        created_at: user.createdAt.toISOString(),
-      });
+      this.db
+        .prepare(
+          `INSERT INTO users (id, email, password_hash, created_at)
+           VALUES (@id, @email, @password_hash, @created_at)`,
+        )
+        .run({
+          id: user.id,
+          email: user.email,
+          password_hash: user.passwordHash,
+          created_at: user.createdAt.toISOString(),
+        });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new ConflictError(`A user with email '${user.email}' already exists`);
+        throw new ConflictError(`A user with email '${user.email}' already exists`, 'EMAIL_TAKEN');
       }
       throw err;
     }
