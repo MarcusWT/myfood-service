@@ -4,10 +4,13 @@ import type { components } from '@/api/schema';
 
 export type Recipe = components['schemas']['Recipe'];
 
-export function useRecipeSuggestions() {
+/** `auto` fetches without waiting for the button. */
+export function useRecipeSuggestions({ auto = false }: { auto?: boolean } = {}) {
   return useQuery({
     queryKey: ['recipes', { limit: 10 }],
-    enabled: false,
+    enabled: auto,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
     retry: false,

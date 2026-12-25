@@ -55,14 +55,30 @@ describe('app shell', () => {
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
   });
 
-  it('mobile menu opens, navigates and closes', async () => {
+  it('tab bar lists every page, marks the current one and navigates', async () => {
     renderApp('/');
-    await userEvent.click(await screen.findByRole('button', { name: 'Open menu' }));
-    const mobile = await screen.findByRole('navigation', { name: 'Mobile' });
-    await userEvent.click(within(mobile).getByRole('link', { name: 'Shopping' }));
+    const tabs = await screen.findByRole('navigation', { name: 'Tabs' });
+    expect(within(tabs).getAllByRole('link')).toHaveLength(5);
+    expect(within(tabs).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await userEvent.click(within(tabs).getByRole('link', { name: 'Shopping' }));
     expect(await screen.findByRole('heading', { name: 'Shopping summary' })).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Mobile' })).toBeNull();
+    expect(within(tabs).getByRole('link', { name: 'Shopping' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
+
+  it.each(['/', '/inventory', '/alerts', '/shopping', '/recipes'])(
+    'has one Add item button on %s that opens the dialog',
+    async (path) => {
+      renderApp(path);
+      await userEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+      expect(await screen.findByRole('dialog', { name: 'Add item' })).toBeInTheDocument();
+    },
+  );
 });
 
 describe('RouteAnnouncer', () => {

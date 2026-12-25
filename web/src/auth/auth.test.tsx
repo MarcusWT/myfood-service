@@ -200,6 +200,61 @@ describe('auth flow', () => {
     await screen.findByText('Taken');
     await waitFor(() => expect(screen.getByLabelText('Email')).toHaveFocus());
   });
+
+  it('states the password rules on register only', async () => {
+    renderApp('/register');
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+      /at least 8 characters and no more than 72/i,
+    );
+    await userEvent.click(screen.getByRole('link', { name: 'Log in' }));
+    expect(screen.queryByText(/at least 8 characters/i)).toBeNull();
+    expect(screen.getByLabelText('Password')).not.toHaveAttribute('aria-describedby');
+  });
+
+  it.each([
+    ['short', 'a'.repeat(7), 'Password must be at least 8 characters'],
+    ['over 72 bytes', 'é'.repeat(37), /password is too long/i],
+  ])('rejects a %s password on register without sending it', async (_, password, message) => {
+    let calls = 0;
+    server.use(
+      http.post(`${API}/auth/register`, () => {
+        calls++;
+        return HttpResponse.json({ token: 't1', user });
+      }),
+    );
+    renderApp('/register');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.com');
+    await userEvent.type(screen.getByLabelText('Password'), password);
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(calls).toBe(0);
+  });
+
+  it.each([
+    ['short', 'abc'],
+    ['over 72 bytes', 'é'.repeat(37)],
+  ])('lets the server judge a %s password on login', async (_, password) => {
+    server.use(http.post(`${API}/auth/login`, () => HttpResponse.json({ token: 't1', user })));
+    renderApp('/login');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.com');
+    await userEvent.type(screen.getByLabelText('Password'), password);
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+  });
+
+  it.each(['/login', '/register'])('shows the pitch and benefits on %s', (path) => {
+    renderApp(path);
+    expect(screen.getByText(/use it before it goes off/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('drops register errors after switching to login', async () => {
+    renderApp('/register');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Log in' }));
+    await waitFor(() => expect(screen.queryByText('Enter a valid email address')).toBeNull());
+  });
 });
 
 describe('safeNext', () => {

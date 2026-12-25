@@ -37,6 +37,7 @@ describe('alerts', () => {
     expect(await screen.findByText('Yogurt')).toBeInTheDocument();
     expect(screen.getByText('Expires in 2 days')).toHaveClass('bg-warning');
     expect(screen.getByText(/2 L/)).toBeInTheDocument();
+    expect(screen.getByText('Dairy')).toHaveClass('sr-only');
     expect(url).toContain('withinDays=7');
   });
 
@@ -106,7 +107,7 @@ describe('alert window', () => {
         ]);
       }),
       http.get(`${API}/food-items`, () =>
-        HttpResponse.json({ data: [], total: 0, page: 1, limit: 1 }),
+        HttpResponse.json({ data: [], total: 1, page: 1, limit: 1 }),
       ),
       http.get(`${API}/shopping/summary`, () => HttpResponse.json(summary())),
     );
@@ -177,7 +178,7 @@ describe('dashboard', () => {
     const urls = handlers({ shopping: summary({}, 2) });
     renderApp('/');
     expect(await screen.findByText('5')).toBeInTheDocument();
-    expect(await screen.findByText('2', { selector: 'span.text-2xl' })).toBeInTheDocument();
+    expect(await screen.findByText('2', { selector: 'span.type-stat' })).toBeInTheDocument();
     expect(urls.every((u) => u.searchParams.get('limit') === '1')).toBe(true);
     expect(screen.getByRole('link', { name: /Fridge/ })).toHaveAttribute(
       'href',
@@ -226,7 +227,7 @@ describe('dashboard', () => {
     expect(screen.queryByText('Old')).toBeNull();
     expect(screen.queryByText('e')).toBeNull();
     expect(screen.getByRole('link', { name: /See all 6/ })).toHaveAttribute('href', '/shopping');
-    expect(screen.getByRole('link', { name: /Mi lk/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Mi lk' })).toHaveAttribute(
       'href',
       '/inventory?name=Mi%20lk',
     );

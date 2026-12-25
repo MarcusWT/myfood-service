@@ -53,6 +53,33 @@ Follow-ups (not fixed):
 
 Do items 8 and 9 first, so that later screens are built in the new style.
 
+**Status:** IN PROGRESS.
+
+Paused after item 13. The independent review, fix and final verification stages have **not** been run.
+
+| Items | State |
+|---|---|
+| 8-13 | Implemented; review pending |
+| 14 | Partly written and not committed; one unit test was failing |
+
+To resume: finish item 14 (`useListMotion`, its use in `RowList`, the shopping tick transition), then review and test items 8-14.
+
+Follow-ups from wave B so far:
+- Tab bar, safe areas, keyboard hiding and swipe are untested on real iOS and Android devices.
+- At 320px, inventory rows wrap to about three lines; at 768px the toolbar wraps unevenly.
+- Location grouping is complete only up to 100 items; a server-side location sort would fix it (fits item 16).
+- Grid view grouped by expiry leaves a lot of empty space on desktop when groups are small.
+- Focus after an edit moves an item to another group has not been checked.
+- "Recipe" on the dashboard only reorders the general suggestions; searching for one item needs an `ingredient` parameter on `/recipes/suggestions`.
+- The waste insight counts items, not quantities, leaves out partial consumes and removed items, and says "90 days" even if retention is set lower.
+
+Wave A: lint, typecheck, build and 227 web tests pass; e2e 12 passed, 6 skipped on the last two full runs (the `flows.spec.ts` flake noted under Phase 1 failed once before that).
+
+Wave A decisions:
+- The freshness bar is a fixed 14-day scale, not a share of shelf life (there is no purchase date). It always sits beside the expiry text.
+- Red, amber, orange and yellow are reserved for expiry; category tints use other hues.
+- Lists are one card with divided rows (`RowList`); the logo is an inline SVG mark with a text wordmark.
+
 ### 8. Design foundations (M)
 - A warmer palette: an off-white background with white cards for depth, keeping green as the brand colour. Check contrast in both themes.
 - A clear type scale: larger page titles and numbers, quieter metadata.

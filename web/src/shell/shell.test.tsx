@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expectNoA11yViolations } from '@/test/axe';
 import { http, HttpResponse } from 'msw';
@@ -132,7 +132,8 @@ describe('shell', () => {
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('link', { name: 'Inventory' }));
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    await userEvent.click(within(nav).getByRole('link', { name: 'Inventory' }));
     expect(await screen.findByText('inventory ok')).toBeInTheDocument();
   });
 

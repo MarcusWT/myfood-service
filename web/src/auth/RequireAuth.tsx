@@ -16,7 +16,7 @@ export function RequireAuth() {
   if (status === 'error') {
     return (
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-md space-y-3 p-8 text-center">
-        <h1 className="text-xl font-semibold">Can't reach the server</h1>
+        <h1 className="type-title">Can't reach the server</h1>
         <p>Check your connection and try again.</p>
         <Button onClick={retry}>Retry</Button>
       </main>

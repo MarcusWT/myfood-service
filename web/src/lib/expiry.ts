@@ -22,3 +22,10 @@ export function expiryText(days: number): string {
   if (days === 0) return 'Expires today';
   return days === 1 ? 'Expires tomorrow' : `Expires in ${days} days`;
 }
+
+export type Urgency = 'none' | 'soon' | 'urgent';
+
+export function urgencyOf(state: ExpiryState): Urgency {
+  if (state === 'expired' || state === 'today') return 'urgent';
+  return state === 'soon' ? 'soon' : 'none';
+}

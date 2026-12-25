@@ -21,7 +21,8 @@ export function ItemExpiry({ item }: { item: FoodItem }) {
           <ExpiryBadge
             state={state}
             render={<button type="button" />}
-            className="h-6 cursor-pointer underline decoration-dotted underline-offset-2"
+            // Looks like a 24px pill; the pseudo-element keeps a 44px tap target.
+            className="relative h-6 min-h-0! cursor-pointer overflow-visible underline decoration-dotted underline-offset-2 after:absolute after:inset-x-0 after:-inset-y-2.5"
           />
         }
       >

@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ShoppingCart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CategoryIcon } from '@/components/CategoryIcon';
 import { EmptyState } from '@/components/EmptyState';
+import { StockedBasketArt } from '@/components/illustrations';
+import { ListRow, RowList } from '@/components/RowList';
+import { Section } from '@/components/Section';
 import { useAuth } from '@/auth/AuthProvider';
 import { label } from '@/inventory/constants';
 import { copyText } from '@/lib/clipboard';
@@ -90,7 +93,7 @@ export function ShoppingPage() {
       {isError && <p role="alert">Could not load shopping summary.</p>}
       {data && data.totalItems === 0 && (
         <EmptyState
-          icon={ShoppingCart}
+          illustration={StockedBasketArt}
           title="Nothing to buy"
           description="Everything you track is stocked up."
           action={{ label: 'View inventory', to: '/inventory', variant: 'outline' }}
@@ -110,39 +113,51 @@ export function ShoppingPage() {
       )}
       {data &&
         categories.map(([cat, items]) => (
-          <section key={cat}>
-            <h2 className="mb-1 font-medium">{label(cat)}</h2>
-            <ul className="space-y-1">
+          <Section
+            key={cat}
+            title={
+              <span className="flex items-center gap-2">
+                <CategoryIcon category={cat} className="size-8 [&>svg]:size-4" />
+                {label(cat)}
+              </span>
+            }
+          >
+            <RowList>
               {items.map((i, idx) => {
                 const key = itemKey(i);
                 const id = `${idPrefix}-${cat}-${idx}`;
                 const checked = isChecked(key);
                 return (
-                  <li key={`${idx}-${key}`} className="flex flex-wrap items-center gap-2">
-                    <input
-                      id={id}
-                      type="checkbox"
-                      className="size-4"
-                      checked={checked}
-                      onChange={() => toggle(key)}
-                    />
-                    <label
-                      htmlFor={id}
-                      className={checked ? 'text-muted-foreground line-through' : undefined}
-                    >
-                      {i.name}
-                    </label>
-                    {i.currentQuantity !== undefined && (
-                      <span className="text-sm text-muted-foreground">
-                        {formatQuantity(i.currentQuantity, i.currentUnit, i.name)}
-                      </span>
-                    )}
-                    <ReasonBadge reason={i.reason} />
-                  </li>
+                  <ListRow
+                    key={`${idx}-${key}`}
+                    className="print:break-inside-avoid"
+                    leading={
+                      <input
+                        id={id}
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        checked={checked}
+                        onChange={() => toggle(key)}
+                      />
+                    }
+                    title={
+                      <label
+                        htmlFor={id}
+                        className={checked ? 'text-muted-foreground line-through' : undefined}
+                      >
+                        {i.name}
+                      </label>
+                    }
+                    meta={
+                      i.currentQuantity !== undefined &&
+                      formatQuantity(i.currentQuantity, i.currentUnit, i.name)
+                    }
+                    trailing={<ReasonBadge reason={i.reason} />}
+                  />
                 );
               })}
-            </ul>
-          </section>
+            </RowList>
+          </Section>
         ))}
     </div>
   );

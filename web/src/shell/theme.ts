@@ -3,7 +3,7 @@ export type ResolvedTheme = 'light' | 'dark';
 
 // Keep in sync with public/theme-init.js (runs before React to avoid a flash).
 export const THEME_KEY = 'myfood.theme';
-const THEME_COLORS: Record<ResolvedTheme, string> = { light: '#ffffff', dark: '#0a0a0a' };
+const THEME_COLORS: Record<ResolvedTheme, string> = { light: '#f8f5ef', dark: '#110f0c' };
 
 export function readStoredTheme(): Theme {
   try {

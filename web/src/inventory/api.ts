@@ -11,6 +11,7 @@ export interface ListParams {
   category?: string;
   name?: string;
   page: number;
+  limit?: number;
 }
 export const PAGE_SIZE = 20;
 
@@ -41,7 +42,7 @@ export function useFoodItems(p: ListParams) {
             category: (p.category || undefined) as FoodItem['category'] | undefined,
             name: p.name || undefined,
             page: p.page,
-            limit: PAGE_SIZE,
+            limit: p.limit ?? PAGE_SIZE,
           },
         },
       });
@@ -55,7 +56,9 @@ function useInvalidate() {
   return () => {
     qc.removeQueries({ queryKey: ['recipes'] });
     return Promise.all(
-      ['food-items', 'alerts', 'shopping'].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+      ['food-items', 'alerts', 'shopping', 'stats'].map((key) =>
+        qc.invalidateQueries({ queryKey: [key] }),
+      ),
     );
   };
 }

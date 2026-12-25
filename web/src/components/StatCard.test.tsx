@@ -12,6 +12,22 @@ describe('StatCard', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it('keeps the full label as the name when a short label is shown', () => {
+    render(
+      <MemoryRouter>
+        <StatCard
+          label="Items in stock"
+          shortLabel="In stock"
+          value={3}
+          icon={Package}
+          to="/inventory"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Items in stock 3' })).toBeInTheDocument();
+    expect(screen.getByText('In stock')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('links with an accessible name of label and value', () => {
     const { container } = render(
       <MemoryRouter>

@@ -12,7 +12,7 @@
     root.classList.toggle('dark', dark);
     root.style.colorScheme = dark ? 'dark' : 'light';
     var meta = document.getElementById('theme-color');
-    if (meta) meta.setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
+    if (meta) meta.setAttribute('content', dark ? '#110f0c' : '#f8f5ef');
   } catch (e) {
     /* storage or matchMedia unavailable: fall back to CSS defaults */
   }

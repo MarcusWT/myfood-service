@@ -57,6 +57,47 @@ describe('recipes', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
   });
 
+  it('fetches once for ?item= and shows matching recipes first', async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${API}/recipes/suggestions`, () => {
+        calls++;
+        return HttpResponse.json([
+          recipe({ id: 1, title: 'Rice bowl', usedIngredients: [] }),
+          recipe({ id: 2, title: 'Omelette' }),
+        ]);
+      }),
+    );
+    renderApp('/recipes?item=Eggs');
+    expect(await screen.findByText('1 recipe using Eggs is shown first.')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Omelette',
+      'Rice bowl',
+    ]);
+    expect(calls).toBe(1);
+    await userEvent.click(screen.getByRole('link', { name: 'Show all' }));
+    expect(screen.queryByText(/shown first/)).toBeNull();
+  });
+
+  it('says so when no suggestion uses the item', async () => {
+    server.use(http.get(`${API}/recipes/suggestions`, () => HttpResponse.json([recipe()])));
+    renderApp('/recipes?item=Kale');
+    expect(await screen.findByText(/None of these suggestions use Kale/)).toBeInTheDocument();
+  });
+
+  it('does not retry a rate-limited ?item= request', async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${API}/recipes/suggestions`, () => {
+        calls++;
+        return HttpResponse.json({ error: 'Too many requests' }, { status: 429 });
+      }),
+    );
+    renderApp('/recipes?item=Kale');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/too many requests/i);
+    expect(calls).toBe(1);
+  });
+
   it('shows empty state', async () => {
     server.use(http.get(`${API}/recipes/suggestions`, () => HttpResponse.json([])));
     renderApp('/recipes');

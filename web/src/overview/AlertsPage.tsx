@@ -1,14 +1,17 @@
 import { useSearchParams } from 'react-router-dom';
-import { BellOff } from 'lucide-react';
+import { CategoryIcon } from '@/components/CategoryIcon';
 import { EmptyState } from '@/components/EmptyState';
+import { LOCATION_ICONS } from '@/components/food-identity';
+import { FreshnessBar } from '@/components/FreshnessBar';
+import { AllFreshArt } from '@/components/illustrations';
+import { ListRow, RowList } from '@/components/RowList';
 import { ExpiryBadge } from '@/components/ExpiryBadge';
-import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useAlerts, useAlertWindow } from './api';
 import { AlertsListSkeleton } from './AlertsListSkeleton';
 import { label } from '@/inventory/constants';
-import { daysUntil, expiryState, expiryText, type ExpiryState } from '@/lib/expiry';
+import { daysUntil, expiryState, expiryText, urgencyOf, type ExpiryState } from '@/lib/expiry';
 import { formatQuantity } from '@/lib/quantity';
 import { PageHeader } from '@/shell/PageHeader';
 
@@ -56,7 +59,7 @@ export function AlertsPage() {
       {isError && <p role="alert">Could not load alerts.</p>}
       {data && data.length === 0 && (
         <EmptyState
-          icon={BellOff}
+          illustration={AllFreshArt}
           title="Nothing is expiring"
           description={
             selected === undefined
@@ -68,30 +71,35 @@ export function AlertsPage() {
           action={{ label: 'View inventory', to: '/inventory', variant: 'outline' }}
         />
       )}
-      <ul className="space-y-2">
-        {data?.map((a) => {
-          const days = daysUntil(a.item.bestBefore) ?? a.daysUntilExpiry;
-          return (
-            <li key={a.item.id}>
-              <Card
-                size="sm"
-                className="flex-row items-center justify-between gap-3 px-(--card-spacing)"
-              >
-                <span>
-                  <span className="font-medium">{a.item.name}</span>{' '}
-                  <span className="text-sm text-muted-foreground">
+      {!!data?.length && (
+        <RowList>
+          {data.map((a) => {
+            const days = daysUntil(a.item.bestBefore) ?? a.daysUntilExpiry;
+            const state = expiryState(days) as BadgeState;
+            const LocationIcon = LOCATION_ICONS[a.item.location];
+            return (
+              <ListRow
+                key={a.item.id}
+                urgency={urgencyOf(state)}
+                leading={<CategoryIcon category={a.item.category} labelled />}
+                title={a.item.name}
+                meta={
+                  <>
+                    <LocationIcon
+                      aria-hidden="true"
+                      className="mr-1 inline size-3.5 align-[-2px]"
+                    />
                     {label(a.item.location)} ·{' '}
                     {formatQuantity(a.item.quantity, a.item.unit, a.item.name)}
-                  </span>
-                </span>
-                <ExpiryBadge state={expiryState(days) as BadgeState}>
-                  {expiryText(days)}
-                </ExpiryBadge>
-              </Card>
-            </li>
-          );
-        })}
-      </ul>
+                  </>
+                }
+                indicator={<FreshnessBar days={days} />}
+                trailing={<ExpiryBadge state={state}>{expiryText(days)}</ExpiryBadge>}
+              />
+            );
+          })}
+        </RowList>
+      )}
     </div>
   );
 }

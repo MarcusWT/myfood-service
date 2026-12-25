@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
@@ -74,7 +74,7 @@ describe('inventory', () => {
       (await screen.findByText(name, { selector: 'p' })).closest('li')!;
     const today = await row('Today');
     expect(within(today).getByRole('button', { name: /^Expires today/ })).toHaveClass('bg-danger');
-    expect(today).toHaveClass('border-l-destructive');
+    expect(today).toHaveClass('border-l-danger-solid');
     const next = await row('Next');
     expect(within(next).getAllByText(/tomorrow|expire/i)).toHaveLength(1);
     expect(
@@ -85,6 +85,9 @@ describe('inventory', () => {
     ).toBeInTheDocument();
     const undated = await row('Undated');
     expect(within(undated).getByText('No best-before date')).toBeInTheDocument();
+    for (const name of ['Today', 'Next', 'Ok', 'Far'])
+      expect((await row(name)).querySelectorAll('[data-state]')).toHaveLength(1);
+    expect(undated.querySelector('[data-state]')).toBeNull();
     expect(within(undated).queryByRole('button', { name: /Expire/ })).toBeNull();
   });
 
@@ -267,7 +270,7 @@ describe('inventory', () => {
     );
     renderApp('/inventory');
     const old = (await screen.findByText('Old', { selector: 'p' })).closest('li')!;
-    expect(old).toHaveClass('border-l-destructive');
+    expect(old).toHaveClass('border-l-danger-solid');
     expect(within(old).getByRole('button', { name: 'Consumed Old' })).toHaveTextContent(
       'Consumed Old',
     );
@@ -419,6 +422,21 @@ describe('inventory', () => {
       expect(
         (await screen.findAllByRole('button', { name: /Undo ?marking Pie/ })).length,
       ).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [150, 'consumed'],
+    [-150, 'discarded'],
+  ])('swiping a row by %s px marks it %s with Undo', async (dx, verb) => {
+    store(['Jam']);
+    renderApp('/inventory');
+    const row = await screen.findByText('Jam', { selector: 'p' });
+    const base = { pointerId: 1, pointerType: 'touch', isPrimary: true, clientY: 100 };
+    fireEvent.pointerDown(row, { ...base, clientX: 200 });
+    fireEvent.pointerMove(row, { ...base, clientX: 200 + dx });
+    fireEvent.pointerUp(row, { ...base, clientX: 200 + dx });
+    const t = await toastFor(`Marked "Jam" as ${verb}`);
+    expect(t.getByRole('button', { name: /Undo ?marking Jam/ })).toBeInTheDocument();
   });
 
   it('moves focus to the next row, the previous row, then the main content', async () => {
@@ -781,6 +799,119 @@ describe('inventory', () => {
       const buttons = screen.getAllByRole('button', { name: 'Clear filters' });
       await userEvent.click(buttons[buttons.length - 1]!);
       expect(await screen.findByText('Your inventory is empty')).toBeInTheDocument();
+    });
+  });
+
+  describe('layout', () => {
+    const items = [
+      makeItem({ id: 'p', name: 'Pasta', location: 'PANTRY', category: 'GRAINS' }),
+      makeItem({ id: 'f', name: 'Milk' }),
+      makeItem({ id: 'z', name: 'Peas', location: 'FREEZER', category: 'FROZEN' }),
+    ];
+    let urls: URL[] = [];
+    const serve = (total = items.length, data = () => items) =>
+      server.use(
+        http.get(`${API}/food-items`, ({ request }) => {
+          urls.push(new URL(request.url));
+          return HttpResponse.json(page(data(), total));
+        }),
+      );
+    const last = (key: string) => urls[urls.length - 1]!.searchParams.get(key);
+    const groupBy = (value: string) =>
+      userEvent.selectOptions(screen.getByLabelText('Group by'), value);
+    const headings = () => screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+
+    beforeEach(() => {
+      urls = [];
+    });
+
+    it('names location and category in text', async () => {
+      serve();
+      renderApp('/inventory');
+      const row = (await screen.findByText('Pasta', { selector: 'p' })).closest('li')!;
+      expect(within(row).getByText('Pantry')).toBeInTheDocument();
+      expect(within(row).getByText('Grains')).toBeInTheDocument();
+    });
+
+    it('groups by location with a larger page, from page 1, with counts', async () => {
+      serve(45);
+      renderApp('/inventory?page=2');
+      await screen.findByText('Pasta', { selector: 'p' });
+      expect(last('limit')).toBe('20');
+      await groupBy('location');
+      await waitFor(() => expect(last('limit')).toBe('100'));
+      expect(last('page')).toBe('1');
+      await waitFor(() => expect(headings()).toEqual(['Fridge (1)', 'Freezer (1)', 'Pantry (1)']));
+      expect(screen.queryByText(/Grouped within this page/)).toBeNull();
+    });
+
+    it('says when groups cover one page only and hides counts', async () => {
+      serve(240);
+      renderApp('/inventory');
+      await screen.findByText('Pasta', { selector: 'p' });
+      await groupBy('location');
+      expect(await screen.findByText(/Grouped within this page only/)).toBeInTheDocument();
+      expect(headings()).toEqual(['Fridge', 'Freezer', 'Pantry']);
+    });
+
+    it('keeps the normal page size when grouping by expiry', async () => {
+      serve();
+      renderApp('/inventory');
+      await screen.findByText('Pasta', { selector: 'p' });
+      await groupBy('expiry');
+      expect(headings()).toEqual(['Later (3)']);
+      expect(urls.every((u) => u.searchParams.get('limit') === '20')).toBe(true);
+    });
+
+    it('remembers view and grouping, including after Clear filters', async () => {
+      serve();
+      const first = renderApp('/inventory');
+      await screen.findByText('Pasta', { selector: 'p' });
+      await userEvent.click(screen.getByRole('button', { name: 'Grid view' }));
+      await groupBy('location');
+      first.unmount();
+      renderApp('/inventory?location=PANTRY');
+      await screen.findByText('Pasta', { selector: 'p' });
+      await userEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!);
+      expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(screen.getByLabelText('Group by')).toHaveValue('location');
+    });
+
+    it('moves focus in visual order after consuming while grouped', async () => {
+      let current = items;
+      serve(3, () => current);
+      server.use(
+        http.post(`${API}/food-items/:id/dispose`, () => {
+          current = items.filter((i) => i.id !== 'f');
+          return HttpResponse.json(items[1]);
+        }),
+      );
+      renderApp('/inventory');
+      await screen.findByText('Pasta', { selector: 'p' });
+      await groupBy('location');
+      await userEvent.click(await screen.findByRole('button', { name: 'Consumed Milk' }));
+      // Fridge, Freezer, Pantry: the Freezer row follows, although Pasta is first from the server.
+      await waitFor(() =>
+        expect(screen.getByText('Peas', { selector: 'p' }).closest('li')).toHaveFocus(),
+      );
+    });
+
+    it('filters from the bottom sheet and returns focus to its button', async () => {
+      serve();
+      renderApp('/inventory');
+      await screen.findByText('Pasta', { selector: 'p' });
+      const trigger = screen.getByRole('button', { name: 'Filters' });
+      await userEvent.click(trigger);
+      const sheet = await screen.findByRole('dialog', { name: 'Filters' });
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Freezer' }));
+      await waitFor(() => expect(last('location')).toBe('FREEZER'));
+      await userEvent.click(within(sheet).getByRole('button', { name: /^Show \d+ items$/ }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(trigger).toHaveTextContent('Filters (1)');
     });
   });
 });

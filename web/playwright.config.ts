@@ -26,6 +26,8 @@ export default defineConfig({
         DB_PATH: ':memory:',
         JWT_SECRET: 'e2e-secret-not-for-production',
         LOG_LEVEL: 'silent',
+        // Every spec registers its own account from one address.
+        AUTH_RATE_LIMIT_MAX: '100',
         CORS_ORIGIN: `http://localhost:${WEB_PORT}`,
       },
     },

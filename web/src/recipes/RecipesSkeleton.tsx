@@ -6,7 +6,7 @@ export function RecipesSkeleton({ rows = 3 }: { rows?: number }) {
     <LoadingRegion label="Finding recipes…">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className="flex gap-3 rounded-xl border p-4">
+          <div key={i} className="flex gap-3 rounded-xl border bg-card p-4">
             <Skeleton className="size-20 shrink-0" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-3/4" />

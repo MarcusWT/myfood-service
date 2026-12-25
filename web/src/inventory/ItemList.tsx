@@ -1,17 +1,26 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { RowGrid, RowList } from '@/components/RowList';
+import { Section } from '@/components/Section';
 import { ItemActionDialog } from './ItemActionDialog';
 import type { FoodItem } from './constants';
 import { ItemFormDialog } from './ItemFormDialog';
 import { ItemRow, type ItemAction } from './ItemRow';
+import type { ItemGroup } from './grouping';
+import type { InventoryView } from './useViewPreferences';
 
 type Pending = { item: FoodItem; kind: 'edit' | 'REMOVE' } | null;
 
 export function ItemList({
-  items,
+  groups,
+  view,
+  showCounts,
   onDispose,
   pendingIds,
 }: {
-  items: FoodItem[];
+  groups: ItemGroup[];
+  view: InventoryView;
+  /** Only when every matching item is on screen, so a count is never partial. */
+  showCounts: boolean;
   onDispose: (item: FoodItem, outcome: 'CONSUMED' | 'DISCARDED') => void;
   pendingIds: ReadonlySet<string>;
 }) {
@@ -25,13 +34,34 @@ export function ItemList({
     else setPending({ item, kind });
   }
 
+  const List = view === 'grid' ? RowGrid : RowList;
+  const list = (items: FoodItem[]) => (
+    <List>
+      {items.map((item) => (
+        <ItemRow
+          key={item.id}
+          item={item}
+          view={view}
+          busy={pendingIds.has(item.id)}
+          onAction={act}
+        />
+      ))}
+    </List>
+  );
+
   return (
     <>
-      <ul className="space-y-2">
-        {items.map((item) => (
-          <ItemRow key={item.id} item={item} busy={pendingIds.has(item.id)} onAction={act} />
-        ))}
-      </ul>
+      <div className="space-y-4">
+        {groups.map((g) =>
+          g.title === null ? (
+            <Fragment key={g.key}>{list(g.items)}</Fragment>
+          ) : (
+            <Section key={g.key} title={showCounts ? `${g.title} (${g.items.length})` : g.title}>
+              {list(g.items)}
+            </Section>
+          ),
+        )}
+      </div>
       <ItemFormDialog item={edit} open={!!edit} onOpenChange={(o) => !o && close()} />
       <ItemActionDialog item={remove} onClose={close} />
     </>

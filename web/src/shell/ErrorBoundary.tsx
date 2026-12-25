@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<Props, State> {
         {...(inline ? {} : { id: MAIN_CONTENT_ID, tabIndex: -1 })}
         className="mx-auto max-w-md space-y-3 p-8 text-center outline-none"
       >
-        <h1 className="text-xl font-semibold">Something went wrong</h1>
+        <h1 className="type-title">Something went wrong</h1>
         <p>{chunk ? 'A new version is available. Reload.' : 'An unexpected error occurred.'}</p>
         <div className="flex justify-center gap-4">
           {!chunk && (

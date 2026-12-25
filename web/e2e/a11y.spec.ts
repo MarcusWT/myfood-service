@@ -16,6 +16,15 @@ test('auth pages have no axe violations', async ({ page }) => {
   await page.goto('/register');
   await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible();
   await audit(page);
+  await page.evaluate(() => localStorage.setItem('myfood.theme', 'dark'));
+  for (const [path, heading] of [
+    ['/login', 'Log in'],
+    ['/register', 'Create account'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    await audit(page);
+  }
 });
 
 test('app pages have no axe violations, set titles and move focus', async ({ page }) => {
@@ -52,7 +61,7 @@ test('app pages have no axe violations, set titles and move focus', async ({ pag
   await auditExpiryAndUndo(page);
 });
 
-const mockItem = (name: string, days: number) => {
+const mockItem = (name: string, days: number, category: string, location: string) => {
   const date = new Date();
   date.setHours(12, 0, 0, 0);
   date.setDate(date.getDate() + days);
@@ -63,8 +72,8 @@ const mockItem = (name: string, days: number) => {
     name,
     quantity: 1,
     unit: 'UNITS',
-    location: 'FRIDGE',
-    category: 'DAIRY',
+    location,
+    category,
     bestBefore,
     addedAt: bestBefore,
     updatedAt: bestBefore,
@@ -76,10 +85,10 @@ const mockItem = (name: string, days: number) => {
 // Called from a signed-in test: another registration would exceed the auth rate limit.
 async function auditExpiryAndUndo(page: Page) {
   const items = [
-    mockItem('Expired item', -3),
-    mockItem('Today item', 0),
-    mockItem('Soon item', 2),
-    mockItem('Later item', 10),
+    mockItem('Expired item', -3, 'DAIRY', 'FRIDGE'),
+    mockItem('Today item', 0, 'MEAT', 'FREEZER'),
+    mockItem('Soon item', 2, 'VEGETABLES', 'PANTRY'),
+    mockItem('Later item', 10, 'BEVERAGES', 'FRIDGE'),
   ];
   await page.route('**/api/v1/food-items?*', (route) =>
     route.fulfill({ json: { data: items, total: items.length, page: 1, limit: 20 } }),
@@ -122,12 +131,30 @@ async function auditExpiryAndUndo(page: Page) {
       await expect(page.getByText(text).first()).toBeVisible();
       await audit(page);
     }
+    await goTo(page, 'Recipes');
+    await expect(page.getByRole('heading', { name: 'Recipe suggestions' })).toBeVisible();
+    await audit(page);
+    // No item matches, so this also covers an illustrated empty state.
+    await page.route('**/api/v1/food-items?*name=nothing*', (route) =>
+      route.fulfill({ json: { data: [], total: 0, page: 1, limit: 20 } }),
+    );
+    await goTo(page, 'Inventory');
+    await page.getByLabel('Search').fill('nothing');
+    await expect(page.getByText('No items match your filters')).toBeVisible();
+    await audit(page);
+    await page.getByRole('button', { name: 'Clear filters' }).first().click();
+    await expect(page.getByRole('paragraph').filter({ hasText: 'Later item' })).toBeVisible();
     await page.getByRole('button', { name: /^Expires in .*Later item$/ }).click();
     await expect(page.getByRole('dialog', { name: 'Best before' })).toBeVisible();
     await audit(page);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Consumed Soon item' }).click();
     await expect(page.getByText('Marked "Soon item" as consumed')).toBeVisible();
+    // Auditing while the button fades back from its busy state reads as low contrast.
+    await expect(page.getByRole('button', { name: 'Consumed Soon item' })).toHaveCSS(
+      'opacity',
+      '1',
+    );
     await audit(page);
   }
 

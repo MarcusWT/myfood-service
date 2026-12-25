@@ -1,4 +1,4 @@
-import { daysUntil, expiryState, expiryText } from './expiry';
+import { daysUntil, expiryState, expiryText, urgencyOf } from './expiry';
 
 describe('expiry helpers', () => {
   it('counts local calendar days, not 24h periods', () => {
@@ -46,5 +46,17 @@ describe('expiry helpers', () => {
     expect(expiryText(0)).toBe('Expires today');
     expect(expiryText(1)).toBe('Expires tomorrow');
     expect(expiryText(3)).toBe('Expires in 3 days');
+  });
+});
+
+describe('urgencyOf', () => {
+  it('groups expiry states', () => {
+    expect((['none', 'expired', 'today', 'soon', 'ok'] as const).map(urgencyOf)).toEqual([
+      'none',
+      'urgent',
+      'urgent',
+      'soon',
+      'none',
+    ]);
   });
 });

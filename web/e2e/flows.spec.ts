@@ -11,6 +11,7 @@ test('register, add item, see alert, mark consumed, logout', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
   await goTo(page, 'Inventory');
+  await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
   await page.getByRole('button', { name: 'Add item' }).click();
   await page.getByLabel('Name').fill('Yogurt');
   await page.getByLabel('Quantity').fill('2');

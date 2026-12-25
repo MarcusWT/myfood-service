@@ -40,6 +40,20 @@ export function useShoppingSummary() {
   });
 }
 
+export type WasteStats = components['schemas']['WasteStats'];
+
+/** The server defaults to the last 90 days. */
+export function useWasteStats() {
+  return useQuery({
+    queryKey: ['stats', 'waste'],
+    queryFn: async () => {
+      const { data } = await api.GET('/stats/waste');
+      if (!data) throw new Error('Empty waste stats response');
+      return data;
+    },
+  });
+}
+
 export function lowStockEntries(summary: ShoppingSummary | undefined): ShoppingEntry[] {
   if (!summary) return [];
   return Object.values(summary.byCategory)

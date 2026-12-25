@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
-import { LogOut, Menu, User } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { LogOut, Plus, User } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
+import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,22 +12,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { AddItemProvider } from '@/shell/AddItemProvider';
 import { MAIN_CONTENT_ID } from '@/shell/constants';
+import { NAV_ITEMS } from '@/shell/navItems';
 import { OfflineBanner } from '@/shell/OfflineBanner';
 import { RouteOutlet } from '@/shell/RouteOutlet';
+import { TabBar } from '@/shell/TabBar';
 import { ThemeMenuItems } from '@/shell/ThemeToggle';
+import { useAddItem } from '@/shell/useAddItem';
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/inventory', label: 'Inventory', end: false },
-  { to: '/alerts', label: 'Alerts', end: false },
-  { to: '/shopping', label: 'Shopping', end: false },
-  { to: '/recipes', label: 'Recipes', end: false },
-];
-
-function NavLinks({ orientation }: { orientation: 'horizontal' | 'vertical' }) {
+function NavLinks() {
   return (
     <>
       {NAV_ITEMS.map(({ to, label, end }) => (
@@ -38,7 +33,6 @@ function NavLinks({ orientation }: { orientation: 'horizontal' | 'vertical' }) {
           className={({ isActive }) =>
             cn(
               'rounded-md px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground',
-              orientation === 'vertical' && 'py-2.5 text-base',
               isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground',
             )
           }
@@ -50,32 +44,18 @@ function NavLinks({ orientation }: { orientation: 'horizontal' | 'vertical' }) {
   );
 }
 
-function MobileNav() {
-  const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
-
-  const [openedAt, setOpenedAt] = useState(pathname);
-  if (openedAt !== pathname) {
-    setOpenedAt(pathname);
-    setOpen(false);
-  }
-
+/** One control for both layouts: floating above the tab bar on mobile, in the header from `md`. */
+function AddItemButton() {
+  const addItem = useAddItem();
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
-        render={<Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu" />}
-      >
-        <Menu aria-hidden="true" />
-      </SheetTrigger>
-      <SheetContent side="left">
-        <SheetHeader>
-          <SheetTitle>MYFood</SheetTitle>
-        </SheetHeader>
-        <nav aria-label="Mobile" className="flex flex-col gap-1 px-4">
-          <NavLinks orientation="vertical" />
-        </nav>
-      </SheetContent>
-    </Sheet>
+    <Button
+      data-slot="add-item"
+      className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(var(--tab-bar-h)+1rem)] size-14 rounded-full shadow-lg md:static md:h-8 md:w-auto md:rounded-lg md:shadow-none"
+      onClick={addItem}
+    >
+      <Plus aria-hidden="true" className="max-md:size-6" />
+      <span className="max-md:sr-only">Add item</span>
+    </Button>
   );
 }
 
@@ -111,7 +91,7 @@ function UserMenu() {
 
 export function AppLayout() {
   return (
-    <>
+    <AddItemProvider>
       <a
         href={`#${MAIN_CONTENT_ID}`}
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring"
@@ -119,16 +99,17 @@ export function AppLayout() {
         Skip to content
       </a>
       <OfflineBanner />
-      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur print:hidden">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-2 px-4">
-          <MobileNav />
-          <Link to="/" className="mr-2 font-semibold">
-            MYFood
+      {/* No backdrop blur on mobile: it would trap the fixed Add button inside the header. */}
+      <header className="sticky top-0 z-40 border-b bg-background md:bg-background/80 md:backdrop-blur print:hidden">
+        <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]">
+          <Link to="/" className="mr-2 rounded-md">
+            <Logo size="sm" />
           </Link>
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-            <NavLinks orientation="horizontal" />
+            <NavLinks />
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <AddItemButton />
             <UserMenu />
           </div>
         </div>
@@ -136,10 +117,11 @@ export function AppLayout() {
       <main
         id={MAIN_CONTENT_ID}
         tabIndex={-1}
-        className="mx-auto w-full max-w-5xl space-y-4 p-4 outline-none"
+        className="mx-auto w-full max-w-5xl space-y-4 py-4 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] outline-none"
       >
         <RouteOutlet />
       </main>
-    </>
+      <TabBar />
+    </AddItemProvider>
   );
 }

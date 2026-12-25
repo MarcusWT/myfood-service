@@ -1,7 +1,7 @@
 import script from '../../public/theme-init.js?raw';
 
 function run(stored: string | null, prefersDark: boolean) {
-  document.head.innerHTML = '<meta id="theme-color" name="theme-color" content="#ffffff">';
+  document.head.innerHTML = '<meta id="theme-color" name="theme-color" content="#f8f5ef">';
   document.documentElement.classList.remove('dark');
   if (stored === null) localStorage.removeItem('myfood.theme');
   else localStorage.setItem('myfood.theme', stored);
@@ -16,7 +16,7 @@ describe('public/theme-init.js', () => {
     run('dark', false);
     expect(document.documentElement).toHaveClass('dark');
     expect(document.documentElement.style.colorScheme).toBe('dark');
-    expect(document.getElementById('theme-color')).toHaveAttribute('content', '#0a0a0a');
+    expect(document.getElementById('theme-color')).toHaveAttribute('content', '#110f0c');
   });
 
   it('applies light from storage even if the system prefers dark', () => {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { Inbox } from 'lucide-react';
 import { EmptyState } from './EmptyState';
+import { EmptyShelfArt } from './illustrations';
 import { LoadingRegion } from './LoadingSkeleton';
 
 describe('EmptyState', () => {
@@ -31,6 +32,13 @@ describe('EmptyState', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(onClick).toHaveBeenCalled();
+  });
+
+  it('renders a decorative illustration', () => {
+    render(<EmptyState illustration={EmptyShelfArt} title="Empty" />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Empty');
+    expect(status.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 });
 

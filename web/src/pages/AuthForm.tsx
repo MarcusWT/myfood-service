@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { CalendarClock, Eye, EyeOff, Loader2, Refrigerator, ShoppingCart } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { safeNext } from '@/auth/safeRedirect';
+import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,15 +16,29 @@ import { FormError } from '@/components/form-error';
 import { focusFirstInvalid } from '@/lib/focusFirstInvalid';
 import { MAIN_CONTENT_ID } from '@/shell/constants';
 
-const schema = z.object({
-  email: z.string().trim().email('Enter a valid email address'),
+const email = z.string().trim().email('Enter a valid email address');
+const loginSchema = z.object({
+  email,
+  password: z.string().min(1, 'Enter your password').max(1024),
+});
+// Mirrors the server's register rules; bcrypt ignores anything past 72 bytes.
+const registerSchema = z.object({
+  email,
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
-    .max(200)
-    .refine((p) => new TextEncoder().encode(p).length <= 72, 'Password must be at most 72 bytes'),
+    .refine(
+      (p) => new TextEncoder().encode(p).length <= 72,
+      'Password is too long. Accented letters and emoji count as more than one.',
+    ),
 });
-type Values = z.infer<typeof schema>;
+type Values = z.infer<typeof loginSchema>;
+
+const BENEFITS = [
+  { icon: Refrigerator, text: 'Track food in your fridge, freezer and pantry' },
+  { icon: CalendarClock, text: 'See what’s expiring soon' },
+  { icon: ShoppingCart, text: 'Get shopping suggestions for food that’s low or expiring' },
+];
 
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const { login, register: registerUser } = useAuth();
@@ -35,18 +50,30 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [showPassword, setShowPassword] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
+  const isLogin = mode === 'login';
   const {
     register,
+    clearErrors,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<Values>({ resolver: zodResolver(schema) });
+  } = useForm<Values>({ resolver: zodResolver(isLogin ? loginSchema : registerSchema) });
 
   useEffect(() => {
     if (focusTick > 0) focusFirstInvalid(formRef.current);
   }, [focusTick]);
 
-  const isLogin = mode === 'login';
+  // Both routes can share one instance, so drop the other page's errors.
+  const [shownMode, setShownMode] = useState(mode);
+  if (shownMode !== mode) {
+    setShownMode(mode);
+    setFormError(null);
+  }
+  useEffect(() => clearErrors(), [mode, clearErrors]);
+
+  const passwordDescribedBy = [!isLogin && 'password-hint', errors.password && 'password-error']
+    .filter(Boolean)
+    .join(' ');
 
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setFormError(null);
@@ -78,12 +105,18 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     <main
       id={MAIN_CONTENT_ID}
       tabIndex={-1}
-      className="mx-auto flex min-h-screen max-w-sm items-center p-4 outline-none"
+      className="mx-auto grid min-h-screen w-full max-w-sm content-center gap-6 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] outline-none lg:max-w-4xl lg:grid-cols-2 lg:gap-x-16"
     >
-      <Card className="w-full">
+      <div className="flex flex-col items-center gap-3 text-center lg:items-start lg:self-end lg:text-left">
+        <Logo variant="stacked" size="lg" className="lg:items-start" />
+        <p className="text-muted-foreground">
+          Know what’s in your kitchen and use it before it goes off.
+        </p>
+      </div>
+      <Card className="w-full self-center lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <CardHeader>
           <CardTitle>
-            <h1>{isLogin ? 'Log in' : 'Create account'}</h1>
+            <h1 className="type-title">{isLogin ? 'Log in' : 'Create account'}</h1>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -117,7 +150,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={isLogin ? 'current-password' : 'new-password'}
                   aria-invalid={!!errors.password}
-                  aria-describedby={errors.password ? 'password-error' : undefined}
+                  aria-describedby={passwordDescribedBy || undefined}
                   className="pr-10"
                   {...register('password')}
                 />
@@ -133,6 +166,12 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
                   {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                 </Button>
               </div>
+              {!isLogin && (
+                <p id="password-hint" className="type-meta">
+                  At least 8 characters and no more than 72. Accented letters and emoji count as
+                  more than one.
+                </p>
+              )}
               <FormError id="password-error">{errors.password?.message}</FormError>
             </div>
             <Button
@@ -164,6 +203,14 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           </p>
         </CardContent>
       </Card>
+      <ul className="space-y-3 justify-self-center text-sm lg:col-start-1 lg:self-start lg:justify-self-start">
+        {BENEFITS.map(({ icon: Icon, text }) => (
+          <li key={text} className="flex items-center gap-3">
+            <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            {text}
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }
