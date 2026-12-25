@@ -20,6 +20,12 @@ export function makeItem(o: Partial<FoodItem> = {}): FoodItem {
   };
 }
 
+/** Noon on the local calendar day `n` days from today. */
+export function daysFromToday(n: number): string {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, 12).toISOString();
+}
+
 export const page = (data: FoodItem[], total = data.length) => ({
   data,
   total,

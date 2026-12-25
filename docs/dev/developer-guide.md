@@ -37,7 +37,7 @@ via `dotenv/config`, imported at the top of `src/config.ts` — no extra setup n
 | `RECIPE_MAX_INGREDIENTS` | `10` | Max ingredients (soonest-expiring first) sent per suggestion search (1–50) |
 | `DISPOSED_RETENTION_DAYS` | `365` | Retention for disposed items; a purge job deletes older ones (`0` disables). Bounds history/waste-stats lookback |
 | `DISPOSED_PURGE_INTERVAL_MS` | `86400000` | Purge job interval (first run ~60s after start) |
-| `EXPIRY_ALERT_DEFAULT_DAYS` | `7` | Default "expiring within N days" window used by `/alerts/expiry` and the shopping summary when no query override is given (integer 0–3650) |
+| `EXPIRY_ALERT_DEFAULT_DAYS` | `7` | Default "expiring within N days" window used by `/alerts/expiry` when there is no query override or saved user setting (integer 0–3650) |
 | `NOTIFICATION_POLL_INTERVAL_MS` | `3600000` (1h) | How often the background `NotificationPoller` checks for expiring items (ms, integer 1000–2147483647) |
 | `NOTIFICATION_WITHIN_DAYS` | falls back to `EXPIRY_ALERT_DEFAULT_DAYS` | Window used by the notification poller specifically (integer 0–3650) |
 | `SHOPPING_EXPIRING_WITHIN_DAYS` | `3` | Items expiring within this many days are included in `/shopping/summary` and shopping-list import (integer 0–3650) |
@@ -118,7 +118,7 @@ Core routes (see `src/adapters/inbound/http/router.ts`, mounted under the `/api/
 | --- | --- | --- |
 | `GET` | `/health` | Liveness check (not versioned, outside `/api/v1`) |
 | `POST` | `/api/v1/food-items` | Add a food item |
-| `GET` | `/api/v1/food-items` | List items. Filters: `location`, `category`, `name`, `lowStock=true|false`, `expiringBefore=<ISO date>` (inclusive, includes expired; a date-only value means the end of that UTC day), `status=expired|expiring|fresh` (relative to now; `expiring` uses the global `EXPIRY_ALERT_DEFAULT_DAYS` as `now + N×24h` and may differ from `/alerts` for users with a custom `alertWithinDays`). Sort: `sort=bestBefore|name|addedAt|quantity` (default `bestBefore`), `order=asc|desc` (default `asc`; ties broken by id). Pagination: `page` (>=1, default 1), `limit` (1–100, default 20). Response includes `totalPages` (`0` when there are no items). Invalid values return 400 |
+| `GET` | `/api/v1/food-items` | List items. Filters: `location`, `category`, `name`, `lowStock=true|false`, `expiringBefore=<ISO date>` (inclusive, includes expired; a date-only value means the end of that UTC day), `status=expired|expiring|fresh` (by UTC calendar day; `expiring` covers today through the end of day today+`EXPIRY_ALERT_DEFAULT_DAYS` and may differ from `/alerts` for users with a custom `alertWithinDays`). Sort: `sort=bestBefore|name|addedAt|quantity` (default `bestBefore`), `order=asc|desc` (default `asc`; ties broken by id). Pagination: `page` (>=1, default 1), `limit` (1–100, default 20). Response includes `totalPages` (`0` when there are no items). Invalid values return 400 |
 | `GET` | `/api/v1/food-items/history` | Disposal history (`?outcome=CONSUMED|DISCARDED&from=&to=&page=&limit=`), newest `disposedAt` first, same paginated envelope |
 | `POST` | `/api/v1/food-items/:id/consume` | Consume part of an item: body `{amount}` (> 0). Returns `{item, disposed, lowStock}`; if `amount >= quantity` the item is disposed as `CONSUMED` (`disposed: true`). Partial consumes create no history or stats; only the final full consume counts as a consumed item. Note the response shape differs from `/dispose` |
 | `POST` | `/api/v1/food-items/:id/restore` | Restore a disposed item to the active list (404 if not disposed, 409 if an active item with the same name/location exists) |
@@ -127,6 +127,7 @@ Core routes (see `src/adapters/inbound/http/router.ts`, mounted under the `/api/
 | `PATCH` | `/api/v1/food-items/:id` | Update an item |
 | `DELETE` | `/api/v1/food-items/:id` | Remove an item |
 | `GET` | `/api/v1/alerts/expiry` | Items expiring within a window (`?withinDays=`) |
+| `GET` | `/api/v1/alerts/window` | `{ withinDays }`: the window used when `withinDays` is omitted |
 | `GET` | `/api/v1/recipes/suggestions` | Recipe suggestions based on current inventory (requires `SPOONACULAR_API_KEY`) |
 | `GET` | `/api/v1/shopping/summary` | Combined "expiring soon" + "low stock" summary |
 | `GET` | `/api/v1/shopping/list` | Persisted shopping list (max 500/user) |
@@ -266,6 +267,7 @@ Non-2xx responses, timeouts and redirects count as failures. The URL is operator
 ### User settings, recipe preferences and favourites
 
 - `GET/PUT /api/v1/settings` — `{alertWithinDays (1–365|null), diet|null, intolerances[], channel}`; PUT is a full replace, unknown keys are rejected. `channel` is reserved: it is stored but not yet honoured by the notification poller (which uses `NOTIFICATION_CHANNELS`).
+- Expiry days are UTC calendar days (`calendarDaysUntil`, `expiryThreshold` in `core/domain/food-item.ts`): today = 0, yesterday = -1 (expired); windows run to the end of day today+N. The web app's `daysUntil` uses local calendar dates.
 - Alert window precedence: explicit `?withinDays` > user's `alertWithinDays` > `NOTIFICATION_WITHIN_DAYS` (poller) / `EXPIRY_ALERT_DEFAULT_DAYS`.
 - When `diet`/`intolerances` are set, `/recipes/suggestions` switches from Spoonacular `findByIngredients` to the costlier `complexSearch` (cached per preference set). Only the 3 most urgent ingredients are sent to `complexSearch`; there is no fallback to `findByIngredients` (which ignores diet/intolerances), so an empty result means no recipes matched the preferences. Recipes using the user's soonest-expiring items (max 3, within the alert window) are ranked first and carry `expiringSoon`; favourites carry `isFavorite: true`.
 - `GET /api/v1/recipes/favorites`, `PUT|DELETE /api/v1/recipes/favorites/:recipeId` (idempotent; PUT body `{title, imageUrl?, sourceUrl?}`; DELETE returns 204).

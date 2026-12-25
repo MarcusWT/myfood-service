@@ -272,6 +272,11 @@ const IdParam = z.object({
   id: z.string().uuid().openapi({ param: { name: 'id', in: 'path' } }),
 });
 
+const AlertWindowComponent = registry.register(
+  'AlertWindow',
+  z.object({ withinDays: z.number().int().min(0).max(3650) }),
+);
+
 const PublicUserComponent = registry.register(
   'PublicUser',
   z
@@ -683,6 +688,22 @@ registry.registerPath({
       content: { 'application/json': { schema: z.array(ExpiryAlertComponent) } },
     },
     400: badRequest,
+    401: unauthorized,
+    500: internalError,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/alerts/window',
+  tags: ['Expiry Alerts'],
+  summary: 'Get the alert window used when withinDays is omitted',
+  security: authSecurity,
+  responses: {
+    200: {
+      description: 'Effective alert window in days',
+      content: { 'application/json': { schema: AlertWindowComponent } },
+    },
     401: unauthorized,
     500: internalError,
   },

@@ -30,7 +30,7 @@ describe('NotificationPoller', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     log = new InMemoryNotificationLogRepository();
-    expiryAlertService = { getAlerts: vi.fn().mockResolvedValue(alerts) };
+    expiryAlertService = { getAlerts: vi.fn().mockResolvedValue(alerts), getWindowDays: vi.fn() };
     notificationPort = { notify: vi.fn().mockResolvedValue(undefined) };
     userRepository = {
       findByEmail: vi.fn(),

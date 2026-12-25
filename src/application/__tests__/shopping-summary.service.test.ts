@@ -35,7 +35,7 @@ describe('ShoppingSummaryService', () => {
   it('classifies expired, expiring-soon (default 3 days, inclusive) and low-stock items; ignores fresh ones', async () => {
     await seedFoodItem(repo, { id: id(), userId: USER, name: 'Old', bestBefore: new Date(NOW.getTime() - DAY) });
     await seedFoodItem(repo, { id: id(), userId: USER, name: 'Edge', bestBefore: new Date(NOW.getTime() + 3 * DAY) });
-    await seedFoodItem(repo, { id: id(), userId: USER, name: 'Past', bestBefore: new Date(NOW.getTime() + 3 * DAY + 1000) });
+    await seedFoodItem(repo, { id: id(), userId: USER, name: 'Past', bestBefore: new Date('2026-10-19T00:00:00.000Z') });
     await seedFoodItem(repo, {
       id: id(), userId: USER, name: 'Low', quantity: 1, minimumQuantity: 2,
       bestBefore: new Date(NOW.getTime() + 30 * DAY),

@@ -34,6 +34,17 @@ describe('ExpiryAlertService', () => {
     expect(await svc.getAlerts(userId, 25)).toHaveLength(3);
   });
 
+  it('getWindowDays returns the user value, then the fallback, then the default', async () => {
+    const { repo, settings } = await setup();
+    const svc = new ExpiryAlertService(repo, { settings, defaultDays: 30 });
+    expect(await svc.getWindowDays(userId)).toBe(30);
+    expect(await svc.getWindowDays(userId, { fallbackDays: 10 })).toBe(10);
+    await settings.upsert(userId, { alertWithinDays: null, diet: null, intolerances: [], channel: 'console' });
+    expect(await svc.getWindowDays(userId)).toBe(30);
+    await settings.upsert(userId, { alertWithinDays: 0, diet: null, intolerances: [], channel: 'console' });
+    expect(await svc.getWindowDays(userId, { fallbackDays: 10 })).toBe(0);
+  });
+
   it('defaults to 7 days without options', async () => {
     const { repo } = await setup();
     expect(await new ExpiryAlertService(repo).getAlerts(userId)).toHaveLength(2);
@@ -54,6 +65,14 @@ describe('ExpiryAlertService', () => {
     expect(alerts.map((a) => a.item.name)).toEqual(['Old']);
     expect(alerts[0].daysUntilExpiry).toBeLessThan(0);
     expect(alerts[0].status).toBe('EXPIRED');
+  });
+
+  it('covers the whole last UTC day of the window', async () => {
+    const repo = new InMemoryFoodItemRepository();
+    await seedFoodItem(repo, { id: '11111111-1111-1111-1111-111111111115', name: 'Last', userId, bestBefore: new Date('2026-10-18T23:59:59.999Z') });
+    await seedFoodItem(repo, { id: '11111111-1111-1111-1111-111111111116', name: 'After', userId, bestBefore: new Date('2026-10-19T00:00:00.000Z') });
+    const alerts = await new ExpiryAlertService(repo).getAlerts(userId, 3);
+    expect(alerts.map((a) => [a.item.name, a.daysUntilExpiry])).toEqual([['Last', 3]]);
   });
 
   it('returns an empty list for a user with no items, other users, or only disposed items', async () => {

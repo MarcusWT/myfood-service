@@ -41,6 +41,7 @@ describe('OpenAPI documentation', () => {
           "DELETE,PATCH /shopping/list/{id}",
           "DELETE,PUT /recipes/favorites/{recipeId}",
           "GET /alerts/expiry",
+          "GET /alerts/window",
           "GET /auth/me",
           "GET /food-items/export",
           "GET /food-items/history",

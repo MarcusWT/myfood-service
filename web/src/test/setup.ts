@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { cleanup } from '@testing-library/react';
+import { toast } from 'sonner';
 import { server } from './server';
 
 if (typeof window.matchMedia !== 'function') {
@@ -22,6 +23,7 @@ Element.prototype.releasePointerCapture ??= () => {};
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
+  toast.dismiss();
   cleanup();
   server.resetHandlers();
   sessionStorage.clear();

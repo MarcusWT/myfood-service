@@ -209,16 +209,28 @@ export function compareFoodItems(a: FoodItem, b: FoodItem, sort: FoodItemSortInp
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-/**
- * Determines if a food item is expired relative to the given date.
- */
-export function isExpired(item: FoodItem, now: Date = new Date()): boolean {
-  return item.bestBefore < now;
+const MS_PER_DAY = 86_400_000;
+
+// Expiry is counted in UTC calendar days, not 24h periods: today = 0, tomorrow = 1, yesterday = -1.
+
+export function startOfUtcDay(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
-/** End of the "expiring" window: `now` plus `days` of 24h (UTC arithmetic, DST-independent). */
+export function calendarDaysUntil(date: Date, now: Date): number {
+  return (startOfUtcDay(date).getTime() - startOfUtcDay(now).getTime()) / MS_PER_DAY;
+}
+
+/**
+ * Determines if a food item is expired: its best-before day is before today.
+ */
+export function isExpired(item: FoodItem, now: Date = new Date()): boolean {
+  return item.bestBefore < startOfUtcDay(now);
+}
+
+/** Inclusive end of the "expiring" window: the last millisecond of UTC day today + `days`. */
 export function expiryThreshold(now: Date, days: number): Date {
-  return new Date(now.getTime() + days * 86_400_000);
+  return new Date(startOfUtcDay(now).getTime() + (days + 1) * MS_PER_DAY - 1);
 }
 
 /**
@@ -229,8 +241,7 @@ export function isExpiringSoon(
   withinDays: number,
   now: Date = new Date(),
 ): boolean {
-  const threshold = expiryThreshold(now, withinDays);
-  return item.bestBefore <= threshold && item.bestBefore >= now;
+  return !isExpired(item, now) && item.bestBefore <= expiryThreshold(now, withinDays);
 }
 
 /**

@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
 import { renderApp } from '@/test/render';
-import { API, makeItem, page } from '@/test/fixtures';
+import { emitUnauthorized } from '@/auth/session';
+import { API, daysFromToday, makeItem, page } from '@/test/fixtures';
 
 beforeEach(() => {
   sessionStorage.setItem('myfood.token', 't');
@@ -30,7 +31,7 @@ async function openMenuItem(name: string, item: string) {
 
 describe('inventory', () => {
   it('lists items with expiry and low-stock badges (text, not just colour)', async () => {
-    const soon = new Date(Date.now() + 1.5 * 86_400_000).toISOString();
+    const soon = daysFromToday(2);
     server.use(
       http.get(`${API}/food-items`, () =>
         HttpResponse.json(
@@ -44,8 +45,62 @@ describe('inventory', () => {
     renderApp('/inventory');
     expect(await screen.findByText('Yogurt', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText('Low stock')).toBeInTheDocument();
-    expect(screen.getByText(/Expires in 2d/)).toBeInTheDocument();
-    expect(screen.getByText('Expired')).toBeInTheDocument();
+    expect(screen.getByText('Expires in 2 days').closest('button')).toHaveClass('bg-warning');
+    expect(screen.getByText(/Expired \d+ days ago/).closest('button')).toHaveClass('bg-danger');
+  });
+
+  it('formats quantities', async () => {
+    server.use(http.get(`${API}/food-items`, () => HttpResponse.json(page([makeItem()]))));
+    renderApp('/inventory');
+    expect(await screen.findByText('2 L')).toBeInTheDocument();
+  });
+
+  it('says expiry exactly once per row', async () => {
+    server.use(
+      http.get(`${API}/food-items`, () =>
+        HttpResponse.json(
+          page([
+            makeItem({ id: '1', name: 'Today', bestBefore: daysFromToday(0) }),
+            makeItem({ id: '2', name: 'Next', bestBefore: daysFromToday(1) }),
+            makeItem({ id: '3', name: 'Ok', bestBefore: daysFromToday(10) }),
+            makeItem({ id: '4', name: 'Far', bestBefore: daysFromToday(100) }),
+            makeItem({ id: '5', name: 'Undated', bestBefore: null as unknown as string }),
+          ]),
+        ),
+      ),
+    );
+    renderApp('/inventory');
+    const row = async (name: string) =>
+      (await screen.findByText(name, { selector: 'p' })).closest('li')!;
+    const today = await row('Today');
+    expect(within(today).getByRole('button', { name: /^Expires today/ })).toHaveClass('bg-danger');
+    expect(today).toHaveClass('border-l-destructive');
+    const next = await row('Next');
+    expect(within(next).getAllByText(/tomorrow|expire/i)).toHaveLength(1);
+    expect(
+      within(await row('Ok')).getByRole('button', { name: /^Expires in 10 days/ }),
+    ).toHaveClass('border-border');
+    expect(
+      within(await row('Far')).getByRole('button', { name: /^Expires (?!in).*\d{4}/ }),
+    ).toBeInTheDocument();
+    const undated = await row('Undated');
+    expect(within(undated).getByText('No best-before date')).toBeInTheDocument();
+    expect(within(undated).queryByRole('button', { name: /Expire/ })).toBeNull();
+  });
+
+  it('shows the date in a popover by click and keyboard', async () => {
+    const item = makeItem();
+    server.use(http.get(`${API}/food-items`, () => HttpResponse.json(page([item]))));
+    renderApp('/inventory');
+    const trigger = await screen.findByRole('button', { name: /^Expires in 10 days/ });
+    await userEvent.click(trigger);
+    const popup = await screen.findByRole('dialog', { name: 'Best before' });
+    expect(popup.querySelector('time')).toHaveAttribute('datetime', item.bestBefore);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Best before' })).toBeInTheDocument();
   });
 
   it('reads filters and page from the URL and sends them to the API', async () => {
@@ -153,20 +208,23 @@ describe('inventory', () => {
     expect(body).not.toHaveProperty('bestBefore');
   });
 
-  it('confirms before marking consumed, then calls dispose', async () => {
+  it.each([
+    ['CONSUMED', () => userEvent.click(screen.getByRole('button', { name: 'Consumed Milk' }))],
+    ['DISCARDED', () => openMenuItem('Milk', 'Discarded')],
+  ])('marks %s in one action with no dialog', async (outcome, act) => {
     let body: unknown;
     server.use(
       http.get(`${API}/food-items`, () => HttpResponse.json(page([makeItem()]))),
       http.post(`${API}/food-items/:id/dispose`, async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json(makeItem({ disposition: 'CONSUMED' }));
+        return HttpResponse.json(makeItem());
       }),
     );
     renderApp('/inventory');
-    await userEvent.click(await screen.findByRole('button', { name: 'Consumed Milk' }));
-    expect(body).toBeUndefined();
-    await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(body).toEqual({ outcome: 'CONSUMED' }));
+    await screen.findByText('Milk', { selector: 'p' });
+    await act();
+    await waitFor(() => expect(body).toEqual({ outcome }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('hard-deletes only after confirmation', async () => {
@@ -196,7 +254,7 @@ describe('inventory', () => {
     expect(await screen.findByText('Could not load items.')).toBeInTheDocument();
   });
 
-  it('uses one dialog per list, label-in-name Consumed button, time and expired accent', async () => {
+  it('uses one dialog per list, label-in-name Consumed button and expired accent', async () => {
     server.use(
       http.get(`${API}/food-items`, () =>
         HttpResponse.json(
@@ -210,7 +268,6 @@ describe('inventory', () => {
     renderApp('/inventory');
     const old = (await screen.findByText('Old', { selector: 'p' })).closest('li')!;
     expect(old).toHaveClass('border-l-destructive');
-    expect(old.querySelector('time')).toHaveAttribute('datetime', '2020-01-01T00:00:00Z');
     expect(within(old).getByRole('button', { name: 'Consumed Old' })).toHaveTextContent(
       'Consumed Old',
     );
@@ -303,18 +360,191 @@ describe('inventory', () => {
     expect(screen.getAllByText('Already exists')).toHaveLength(1);
   });
 
-  it('dispose toasts without Undo', async () => {
+  /** A tiny stateful backend for dispose/restore. */
+  function store(names: string[], restoreStatus = 200) {
+    const all = names.map((name, i) => makeItem({ id: String(i + 1), name }));
+    const gone = new Set<string>();
+    const log = { dispose: 0, restore: 0 };
     server.use(
-      http.get(`${API}/food-items`, () => HttpResponse.json(page([makeItem({ name: 'Jam' })]))),
-      http.post(`${API}/food-items/:id/dispose`, () =>
-        HttpResponse.json(makeItem({ name: 'Jam' })),
+      http.get(`${API}/food-items`, () =>
+        HttpResponse.json(page(all.filter((i) => !gone.has(i.id)))),
       ),
+      http.post(`${API}/food-items/:id/dispose`, ({ params }) => {
+        log.dispose++;
+        gone.add(String(params.id));
+        return HttpResponse.json(all[0]);
+      }),
+      http.post(`${API}/food-items/:id/restore`, ({ params }) => {
+        log.restore++;
+        if (restoreStatus !== 200)
+          return HttpResponse.json({ error: 'Restore broke' }, { status: restoreStatus });
+        gone.delete(String(params.id));
+        return HttpResponse.json(all[0]);
+      }),
+    );
+    return log;
+  }
+  const consume = async (name: string) =>
+    userEvent.click(await screen.findByRole('button', { name: `Consumed ${name}` }));
+  const undo = async (name: string) => {
+    const t = await toastFor(`Marked "${name}" as consumed`);
+    await userEvent.click(
+      t.getByRole('button', { name: new RegExp(`^Undo ?marking ${name} as consumed`) }),
+    );
+  };
+  const rowOf = (name: string) => screen.getByText(name, { selector: 'p' }).closest('li')!;
+
+  it('Undo restores the item and returns focus to its row', async () => {
+    const log = store(['Jam', 'Tea']);
+    renderApp('/inventory');
+    await consume('Jam');
+    await waitFor(() => expect(screen.queryByText('Jam', { selector: 'p' })).toBeNull());
+    await undo('Jam');
+    expect((await screen.findAllByText('Restored "Jam"'))[0]).toBeInTheDocument();
+    await waitFor(() => expect(rowOf('Jam')).toHaveFocus());
+    expect(log.restore).toBe(1);
+  });
+
+  it.each([
+    [409, 'Restore broke'],
+    [404, '"Pie" can no longer be restored.'],
+    [500, 'Restore broke'],
+  ])('explains a %s restore failure', async (status, message) => {
+    store(['Pie'], status);
+    renderApp('/inventory');
+    await consume('Pie');
+    await undo('Pie');
+    expect((await screen.findAllByText(message))[0]).toBeInTheDocument();
+    if (status !== 404)
+      expect(
+        (await screen.findAllByRole('button', { name: /Undo ?marking Pie/ })).length,
+      ).toBeGreaterThan(0);
+  });
+
+  it('moves focus to the next row, the previous row, then the main content', async () => {
+    store(['One', 'Two', 'Three']);
+    renderApp('/inventory');
+    await consume('Two');
+    await waitFor(() => expect(rowOf('Three')).toHaveFocus());
+    await consume('Three');
+    await waitFor(() => expect(rowOf('One')).toHaveFocus());
+    await consume('One');
+    await waitFor(() => expect(document.getElementById('main-content')).toHaveFocus());
+  });
+
+  it('disposes two rows concurrently, offering Undo for each', async () => {
+    const gate = deferred();
+    let calls = 0;
+    server.use(
+      http.get(`${API}/food-items`, () =>
+        HttpResponse.json(
+          page([makeItem({ id: '1', name: 'Ham' }), makeItem({ id: '2', name: 'Fig' })]),
+        ),
+      ),
+      http.post(`${API}/food-items/:id/dispose`, async () => {
+        calls++;
+        await gate.promise;
+        return HttpResponse.json(makeItem());
+      }),
     );
     renderApp('/inventory');
-    await userEvent.click(await screen.findByRole('button', { name: 'Consumed Jam' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
-    const toast = await toastFor('Marked "Jam" as consumed');
-    expect(toast.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    await consume('Ham');
+    await consume('Fig');
+    await waitFor(() => expect(calls).toBe(2));
+    gate.resolve();
+    await toastFor('Marked "Ham" as consumed');
+    await toastFor('Marked "Fig" as consumed');
+  });
+
+  it('logout removes persistent toasts', async () => {
+    store(['Jam']);
+    renderApp('/inventory');
+    await consume('Jam');
+    await toastFor('Marked "Jam" as consumed');
+    await userEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }));
+    await waitFor(() => expect(screen.queryByText('Marked "Jam" as consumed')).toBeNull());
+  });
+
+  describe('requests that finish after logout', () => {
+    async function logOut() {
+      await userEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }));
+      await screen.findByRole('heading', { name: 'Log in' });
+    }
+
+    /** Holds the response until released, after the client has had time to handle it. */
+    function hold(method: 'post' | 'delete', path: string, status: number) {
+      const gate = deferred();
+      const state = { received: false, responded: false };
+      server.use(
+        http[method](`${API}${path}`, async () => {
+          state.received = true;
+          await gate.promise;
+          state.responded = true;
+          return status === 204
+            ? new HttpResponse(null, { status })
+            : HttpResponse.json(status < 400 ? makeItem() : { error: 'Late failure' }, { status });
+        }),
+      );
+      return {
+        received: () => waitFor(() => expect(state.received).toBe(true)),
+        release: async () => {
+          gate.resolve();
+          await waitFor(() => expect(state.responded).toBe(true));
+          await act(() => new Promise((r) => setTimeout(r, 500)));
+        },
+      };
+    }
+    const noToasts = () => expect(document.querySelector('[data-sonner-toast]')).toBeNull();
+
+    it.each([200, 500])('shows no toast for a late dispose (%s)', async (status) => {
+      store(['Jam']);
+      const held = hold('post', '/food-items/:id/dispose', status);
+      renderApp('/inventory');
+      await consume('Jam');
+      await held.received();
+      await logOut();
+      await held.release();
+      noToasts();
+    });
+
+    it.each([200, 409])('shows no toast for a late restore (%s)', async (status) => {
+      store(['Jam']);
+      const held = hold('post', '/food-items/:id/restore', status);
+      renderApp('/inventory');
+      await consume('Jam');
+      await undo('Jam');
+      await held.received();
+      await logOut();
+      await held.release();
+      noToasts();
+    });
+
+    it.each([204, 500])('shows no toast or Undo for a late remove (%s)', async (status) => {
+      store(['Jam']);
+      const held = hold('delete', '/food-items/:id', status);
+      renderApp('/inventory');
+      await openMenuItem('Jam', 'Remove');
+      await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+      await held.received();
+      // The confirmation dialog blocks the account menu, so end the session as a 401 would.
+      act(() => emitUnauthorized());
+      await screen.findByRole('heading', { name: 'Log in' });
+      await held.release();
+      noToasts();
+    });
+
+    it('does not send an Undo clicked after the session changed', async () => {
+      const log = store(['Jam']);
+      renderApp('/inventory');
+      await consume('Jam');
+      await toastFor('Marked "Jam" as consumed');
+      sessionStorage.setItem('myfood.token', 'another-user');
+      await undo('Jam');
+      await act(() => new Promise((r) => setTimeout(r, 100)));
+      expect(log.restore).toBe(0);
+    });
   });
 
   it('remove toasts with Undo re-creating the item; failed undo toasts an error', async () => {
@@ -361,13 +591,12 @@ describe('inventory', () => {
     );
     renderApp('/inventory');
     await userEvent.click(await screen.findByRole('button', { name: 'Consumed Soup' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
     expect((await screen.findAllByText('Server exploded'))[0]).toBeInTheDocument();
     const li = screen.getByText('Soup', { selector: 'p' }).closest('li')!;
     expect(within(li).queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('double-clicking confirm hits the server once', async () => {
+  it('double-clicking Consumed hits the server once', async () => {
     let calls = 0;
     const gate = deferred();
     server.use(
@@ -379,13 +608,29 @@ describe('inventory', () => {
       }),
     );
     renderApp('/inventory');
-    await userEvent.click(await screen.findByRole('button', { name: 'Consumed Tea' }));
-    const confirm = await screen.findByRole('button', { name: 'Confirm' });
-    await userEvent.dblClick(confirm);
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Consumed Tea' }));
     await waitFor(() => expect(calls).toBe(1));
     gate.resolve();
     await toastFor('Marked "Tea" as consumed');
     expect(calls).toBe(1);
+  });
+
+  it('lands on page 1 after disposing the only item on page 2', async () => {
+    let gone = false;
+    server.use(
+      http.get(`${API}/food-items`, ({ request }) => {
+        const p = Number(new URL(request.url).searchParams.get('page'));
+        const items = p === 2 ? (gone ? [] : [makeItem({ id: '2', name: 'Last' })]) : [makeItem()];
+        return HttpResponse.json({ ...page(items, gone ? 20 : 21), page: p });
+      }),
+      http.post(`${API}/food-items/:id/dispose`, () => {
+        gone = true;
+        return HttpResponse.json(makeItem());
+      }),
+    );
+    renderApp('/inventory?page=2');
+    await userEvent.click(await screen.findByRole('button', { name: 'Consumed Last' }));
+    expect(await screen.findByText('Milk', { selector: 'p' })).toBeInTheDocument();
   });
 
   it('redirects an out-of-range page to the last page instead of the empty state', async () => {

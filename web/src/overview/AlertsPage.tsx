@@ -1,26 +1,31 @@
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Clock, XCircle } from 'lucide-react';
 import { BellOff } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
+import { ExpiryBadge } from '@/components/ExpiryBadge';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
 import { NativeSelect } from '@/components/ui/native-select';
-import { useAlerts } from './api';
+import { useAlerts, useAlertWindow } from './api';
 import { AlertsListSkeleton } from './AlertsListSkeleton';
 import { label } from '@/inventory/constants';
-import { statusText } from '@/lib/expiry';
+import { daysUntil, expiryState, expiryText, type ExpiryState } from '@/lib/expiry';
+import { formatQuantity } from '@/lib/quantity';
 import { PageHeader } from '@/shell/PageHeader';
 
-export { statusText };
+type BadgeState = Exclude<ExpiryState, 'none'>;
 
 const DAY_OPTIONS = [1, 3, 7, 14, 30];
 
 export function AlertsPage() {
   const [params, setParams] = useSearchParams();
   const raw = Number(params.get('withinDays'));
-  const withinDays = DAY_OPTIONS.includes(raw) ? raw : 3;
-  const { data, isLoading, isError } = useAlerts(withinDays);
+  const explicit = Number.isInteger(raw) && raw >= 1 && raw <= 3650 ? raw : undefined;
+  const saved = useAlertWindow().data;
+  const selected = explicit ?? saved;
+  const options = [...new Set([...DAY_OPTIONS, saved, explicit])]
+    .filter((d): d is number => d !== undefined)
+    .sort((a, b) => a - b);
+  const { data, isLoading, isError } = useAlerts(explicit);
 
   return (
     <div className="space-y-4">
@@ -29,12 +34,20 @@ export function AlertsPage() {
         <Label htmlFor="within">Expiring within</Label>
         <NativeSelect
           id="within"
-          value={withinDays}
-          onChange={(e) => setParams({ withinDays: e.target.value })}
+          value={selected ?? ''}
+          onChange={(e) =>
+            // Picking the saved value goes back to following the setting.
+            setParams(Number(e.target.value) === saved ? {} : { withinDays: e.target.value })
+          }
         >
-          {DAY_OPTIONS.map((d) => (
+          {selected === undefined && (
+            <option value="" disabled>
+              Default
+            </option>
+          )}
+          {options.map((d) => (
             <option key={d} value={d}>
-              {d} {d === 1 ? 'day' : 'days'}
+              {d === 0 ? 'Today or expired' : `${d} ${d === 1 ? 'day' : 'days'}`}
             </option>
           ))}
         </NativeSelect>
@@ -45,14 +58,19 @@ export function AlertsPage() {
         <EmptyState
           icon={BellOff}
           title="Nothing is expiring"
-          description={`No items expire within ${withinDays} ${withinDays === 1 ? 'day' : 'days'}.`}
+          description={
+            selected === undefined
+              ? 'No items are expiring soon.'
+              : selected === 0
+                ? 'No items expire today or have expired.'
+                : `No items expire within ${selected} ${selected === 1 ? 'day' : 'days'}.`
+          }
           action={{ label: 'View inventory', to: '/inventory', variant: 'outline' }}
         />
       )}
       <ul className="space-y-2">
         {data?.map((a) => {
-          const Icon =
-            a.status === 'EXPIRED' ? XCircle : a.status === 'CRITICAL' ? AlertTriangle : Clock;
+          const days = daysUntil(a.item.bestBefore) ?? a.daysUntilExpiry;
           return (
             <li key={a.item.id}>
               <Card
@@ -62,19 +80,13 @@ export function AlertsPage() {
                 <span>
                   <span className="font-medium">{a.item.name}</span>{' '}
                   <span className="text-sm text-muted-foreground">
-                    {label(a.item.location)} · {a.item.quantity} {label(a.item.unit)}
+                    {label(a.item.location)} ·{' '}
+                    {formatQuantity(a.item.quantity, a.item.unit, a.item.name)}
                   </span>
                 </span>
-                <span
-                  className={cn(
-                    'flex items-center gap-1 text-sm',
-                    a.status === 'EXPIRED' && 'text-destructive',
-                    a.status === 'CRITICAL' && 'text-warning-foreground',
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                  {statusText(a.status, a.daysUntilExpiry)}
-                </span>
+                <ExpiryBadge state={expiryState(days) as BadgeState}>
+                  {expiryText(days)}
+                </ExpiryBadge>
               </Card>
             </li>
           );

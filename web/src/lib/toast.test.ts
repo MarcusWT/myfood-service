@@ -49,4 +49,21 @@ describe('toast helpers', () => {
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('fail'));
     expect(undo).toHaveBeenCalled();
   });
+
+  it('passes duration, description and label overrides', () => {
+    toastSuccess('Done', {
+      undo: vi.fn(),
+      duration: Infinity,
+      description: 'hint',
+      undoLabel: 'Put back',
+    });
+    expect(toast.success).toHaveBeenCalledWith(
+      'Done',
+      expect.objectContaining({
+        duration: Infinity,
+        description: 'hint',
+        action: expect.objectContaining({ label: 'Put back' }),
+      }),
+    );
+  });
 });

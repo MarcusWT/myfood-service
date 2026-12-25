@@ -8,16 +8,21 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { PageHeader } from '@/shell/PageHeader';
 import { PAGE_SIZE, useFoodItems } from './api';
-import { CATEGORIES, LOCATIONS, label } from './constants';
+import { CATEGORIES, LOCATIONS, label, type FoodItem } from './constants';
 import { InventoryListSkeleton } from './InventoryListSkeleton';
 import { ItemFormDialog } from './ItemFormDialog';
 import { ItemList } from './ItemList';
+import { useDisposeRow } from './useDisposeRow';
 import { useInventoryFilters } from './useInventoryFilters';
+
+const NO_ITEMS: FoodItem[] = [];
 
 export function InventoryPage() {
   const f = useInventoryFilters();
   const [adding, setAdding] = useState(false);
-  const { data, isPending, isError, isPlaceholderData, refetch } = useFoodItems(f.filters);
+  const { data, isPending, isError, isPlaceholderData, isFetching, refetch } = useFoodItems(
+    f.filters,
+  );
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   const total = data?.total;
   const outOfRange =
@@ -26,6 +31,10 @@ export function InventoryPage() {
   useEffect(() => {
     if (outOfRange) setPage(totalPages);
   }, [outOfRange, totalPages, setPage]);
+  const { dispose, pendingIds } = useDisposeRow(
+    data?.data ?? NO_ITEMS,
+    !isFetching && !isPlaceholderData && !outOfRange,
+  );
   const countText =
     total === undefined
       ? ''
@@ -129,7 +138,7 @@ export function InventoryPage() {
           aria-busy={isPlaceholderData || undefined}
           className={isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}
         >
-          <ItemList items={data.data} />
+          <ItemList items={data.data} onDispose={dispose} pendingIds={pendingIds} />
         </div>
       )}
       {data && totalPages > 1 && (

@@ -27,7 +27,7 @@ export class ExpiryAlertService implements ExpiryAlertServicePort {
     withinDays?: number,
     options: { fallbackDays?: number } = {},
   ): Promise<ExpiryAlert[]> {
-    const days = withinDays ?? (await this.resolveWindow(userId, options.fallbackDays));
+    const days = withinDays ?? (await this.getWindowDays(userId, options));
     const now = new Date();
     const threshold = expiryThreshold(now, days);
 
@@ -37,8 +37,8 @@ export class ExpiryAlertService implements ExpiryAlertServicePort {
       .sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry);
   }
 
-  private async resolveWindow(userId: string, fallbackDays?: number): Promise<number> {
+  async getWindowDays(userId: string, options: { fallbackDays?: number } = {}): Promise<number> {
     const userDays = this.settings ? (await this.settings.get(userId))?.alertWithinDays : null;
-    return userDays ?? fallbackDays ?? this.defaultDays;
+    return userDays ?? options.fallbackDays ?? this.defaultDays;
   }
 }

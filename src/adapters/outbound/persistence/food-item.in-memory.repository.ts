@@ -10,6 +10,7 @@ import {
   compareFoodItems,
   roundQuantity,
   expiryThreshold,
+  startOfUtcDay,
 } from '../../../core/domain/food-item.js';
 import { Location } from '../../../core/domain/value-objects.js';
 import { PaginatedResult, PaginationInput, paginate } from '../../../core/domain/pagination.js';
@@ -52,12 +53,12 @@ function applyFilter(items: FoodItem[], filter?: FoodItemFilter): FoodItem[] {
   }
   if (filter?.status) {
     const now = filter.now ?? new Date();
-    const nowIso = now.toISOString();
+    const todayIso = startOfUtcDay(now).toISOString();
     const limitIso = expiryThreshold(now, filter.expiringWithinDays ?? 7).toISOString();
     results = results.filter((item) => {
       const bb = item.bestBefore.toISOString();
-      if (filter.status === 'expired') return bb < nowIso;
-      if (filter.status === 'expiring') return bb >= nowIso && bb <= limitIso;
+      if (filter.status === 'expired') return bb < todayIso;
+      if (filter.status === 'expiring') return bb >= todayIso && bb <= limitIso;
       return bb > limitIso;
     });
   }

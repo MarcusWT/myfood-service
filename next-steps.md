@@ -1,245 +1,155 @@
-# MYFood Service — Next Steps
+# MYFood: Next Steps
 
-Priority-ordered backlog of improvements and missing pieces following the initial implementation.
+Backlog for improving functionality and user experience, with a focus on the UI. Reviewed 25 December 2026 at commit `fedba32`, using the source and screenshots of the running app (desktop and Pixel 7, light theme, sample data).
 
-All items (1–18) are complete. Items 11–12 were already identified but are expanded below with concrete
-implementation notes; items 13–17 are new additions surfaced by reviewing the current state of the
-codebase (see individual "Why" sections for the specific gaps observed).
+The previous backlogs (the old `next-steps.md` and `current-work.md`) are complete apart from follow-ups, and remain in git history. Open follow-ups are carried over at the end.
 
----
+**Effort:** S = under half a day, M = 1-2 days, L = more than 2 days.
 
-## 1. Developer Experience & Local Setup — ✅ Done
+## Where things stand
 
-**Why first:** Unblocks all further development and testing.
+The foundations are good: responsive layout, dark mode, loading and empty states, toasts, accessibility tests and a solid API. Two things hold the experience back:
 
-- [x] Add `dotenv` support so `.env` is loaded automatically in dev (`npm run dev`)
-- [x] Add a `data/` directory placeholder (`.gitkeep`) and ensure `data/` is in `.gitignore`
-- [x] Add `nodemon` or confirm `tsx watch` restarts cleanly on all file changes (`tsx watch` in use, confirmed working)
-- [x] Add a `lint` script with `eslint` + `@typescript-eslint` rules and fix any violations
+1. **The web app uses only part of the backend.** Partial consume, restore, history, waste stats, settings, favourites, the saved shopping list, shelf-life suggestions, export, sorting and status filters all exist in the API with no UI.
+2. **The interface is tidy but plain.** It reads as an admin tool: white boxes, small text badges, little hierarchy and no food-related visual identity.
 
 ---
 
-## 2. In-Memory Repository for Testing — ✅ Done
+## Phase 1: Fix daily friction (quick wins)
 
-**Why:** The `SqliteFoodItemRepository` writes to disk, making integration tests slow and stateful. An in-memory adapter implementing `FoodItemRepositoryPort` enables fast, isolated tests for application services and controllers.
+**Status:** DONE (all items 1-7).
 
-- [x] Implement `InMemoryFoodItemRepository` in `src/adapters/outbound/persistence/`
-- [x] Use it in all integration and end-to-end tests
-- [x] Use it as a fallback when `DB_PATH=:memory:` is set
+Final state: lint, typecheck and build pass; 738 backend and 200 web tests pass (also under Auckland and Los Angeles time zones); e2e 12 passed, 6 skipped (mobile-only tests on desktop). `web` `format:check` still warns on `README.md` and `test-results/.last-run.json`, as before this work.
 
----
+Decisions:
+- Consumed/Discarded are one tap, with an Undo toast that stays until dismissed (there is no History screen yet). Remove keeps its confirmation.
+- Users with no saved alert window get the server default (7 days unless configured) instead of 3. Badge colours stay fixed: red for today or expired, amber for 1-3 days.
+- Expiry counts calendar days: local dates in the browser, UTC dates on the server. This also changed the `status` filters and the meaning of a 0-day window (today or expired).
 
-## 3. Integration & Controller Tests — ✅ Done
+Deploy notes: new `GET /api/v1/alerts/window`; no migrations or new environment variables.
 
-**Why:** Current tests only cover domain logic and unit-level service behaviour. HTTP layer is untested.
+Follow-ups (not fixed):
+- **Dates:** best-before is saved as local 23:59, so west of UTC (or early morning east of it) server alerts and notifications can differ from the web app by a day. Fix by sending the client's time zone or storing plain dates.
+- **Dates:** a date-only "today" is still rejected on create, and Remove offers no Undo for an item whose saved time has passed.
+- **Undo:** a failed Undo after Remove or Update cannot be retried. Those toasts still expire after 8 s.
+- **Toasts:** expanded or stacked toasts can cover the last rows; only three are visible. They are hidden while the item dialog is open, so a timed one can expire unseen.
+- **Touch:** the expiry badge and toast close button are oversized because of the 44px tap-target rule.
+- **iOS Safari:** the keyboard can cover Save and Cancel until dismissed.
+- **Shopping:** suggestions still use their own 3-day window, not the user's setting.
+- **Privacy:** after a session expires, the `?next=` link can carry the previous user's search text to the next sign-in.
+- **Tests:** dashboard labels for a 0-day or unavailable alert window are untested. `e2e/flows.spec.ts` may be flaky (clicks "Add item" without waiting for the page). Stop tracking `web/test-results/.last-run.json`.
 
-- [x] Add `supertest` for HTTP-level integration tests
-- [x] Test all `FoodItemController` routes (happy path + validation errors + not found)
-- [x] Test `ExpiryAlertController`, `RecipeController`, `ShoppingSummaryController`
-- [x] Mock outbound adapters (repository, recipe provider) using the in-memory adapter
+| # | Improvement | Why | Effort |
+|---|---|---|---|
+| 1 | Format quantities properly ("1 L", "500 g", "2 eggs" or "2 units") | The app shows "1 Litres", "1 Units", "500 Grams". Use one shared formatter. | S |
+| 2 | Say expiry once per inventory row | Rows show both "Tomorrow" and "Expires in 1d". Keep one plain phrase, with the date on hover or tap. | S |
+| 3 | Use warning colours for expiry badges | "Expires in 1d" uses a pale green badge, which reads as "fine". Use amber for soon and red for today or expired, keeping icon and text. | S |
+| 4 | Keep Save and Cancel visible in the item dialog | On mobile the form is taller than the screen and the buttons are below the fold. Add a sticky footer, or use a full-height sheet. | S |
+| 5 | Undo for Consumed and Discarded | `POST /food-items/:id/restore` exists. With Undo in the toast, the confirmation dialog can go, making this a one-tap action. | S |
+| 6 | Remove the duplicate button row on the dashboard | "View alerts", "Shopping list" and "Recipe ideas" repeat the navigation and wrap awkwardly on mobile. | S |
+| 7 | Respect the user's alert window | The dashboard and Alerts page always send `withinDays` (default 3), which overrides the saved setting. | S |
 
----
+## Phase 2: Visual refresh (look and feel)
 
-## 4. Pagination for `GET /food-items` — ✅ Done
+Do items 8 and 9 first, so that later screens are built in the new style.
 
-**Why:** Without pagination, a large fridge tracker becomes a performance problem.
+### 8. Design foundations (M)
+- A warmer palette: an off-white background with white cards for depth, keeping green as the brand colour. Check contrast in both themes.
+- A clear type scale: larger page titles and numbers, quieter metadata.
+- One list-row and card style. Dashboard, Inventory, Alerts and Shopping currently each look different.
+- A logo and wordmark, and a matching favicon.
 
-- [x] Add `page` and `limit` query parameters to `GET /food-items`
-- [x] Update `FoodItemRepositoryPort.findAll` to accept `PaginationOptions` (added a separate `findAllPaginated` method; `findAll` kept unpaged for internal consumers that need the full dataset: `shopping-summary`, `recipe`, `expiry-alert` services)
-- [x] Return a paginated envelope: `{ data, total, page, limit }`
-- [x] Update SQLite adapter with `LIMIT` / `OFFSET` support
+### 9. Food identity (M)
+- An icon and tint for each category (dairy, meat, vegetables and so on), and icons for Fridge, Freezer and Pantry.
+- A shared freshness indicator (a small bar or ring showing time left) on inventory, alerts and dashboard.
+- Friendly illustrations for empty states.
 
----
+### 10. Dashboard as a "what should I do today?" screen (M)
+- Lead with an "Eat soon" panel with inline actions: consume, discard, find a recipe.
+- Compact stats. On mobile, three stacked cards fill most of the first screen, so use a 3-across row.
+- Turn "By location" into visual tiles or a segmented bar.
+- Add a waste insight from `/stats/waste`.
+- A greeting and first-run onboarding for an empty account.
 
-## 5. Request Logging Middleware — ✅ Done
+### 11. Inventory layout (M)
+- Denser rows. Seven items overflow a desktop screen today.
+- A grid or compact view toggle, and group by location or expiry.
+- A single toolbar with a search icon and filter chips. On mobile, move filters into a bottom sheet.
+- Show location and category as icons with text, not identical outline pills.
 
-**Why:** Essential for observability even in early-stage services.
+### 12. Mobile-first navigation (M)
+- Replace the hamburger menu with a bottom tab bar.
+- A floating "Add" button reachable from every page.
+- Swipe actions on rows, with the menu kept as the accessible alternative.
 
-- [x] Add `morgan` (or a lightweight custom middleware) for structured HTTP request logging
-- [x] Log method, path, status code, and response time
-- [x] Suppress logs in `test` environment
+### 13. Sign-in screen (S)
+- Show the brand, a one-line pitch and a short list of benefits. It is currently an unbranded form on a blank page.
+- State the password rules before the user submits the registration form.
 
----
+### 14. Motion and polish (S)
+- Subtle transitions when items are added or removed, and when a shopping item is ticked.
+- Respect `prefers-reduced-motion` (the global rule already exists).
 
-## 6. Input Sanitisation & Stricter Validation — ✅ Done
+## Phase 3: Surface what the backend already does
 
-**Why:** Current Zod schemas are functional but minimal.
+| # | Feature | Notes | Effort |
+|---|---|---|---|
+| 15 | **Use some** (partial consume) | `/consume`. A stepper or "quarter / half / all" buttons. | S |
+| 16 | **Sort and status filters** | Sort by date, name, added or quantity. Chips for Expired, Expiring, Fresh and Low stock. Keep them in the URL. | S |
+| 17 | **Real shopping list** | Use `/shopping/list*`: add your own entries, edit, clear ticked, import suggestions. Replaces ticks stored only in one browser. Separate "Suggested" from "My list", because expiring items are currently counted as "To buy". | M |
+| 18 | **Settings page** | Alert window, diet, intolerances, theme. Offer the notification channel only if it means something to an end user (today: console or webhook). | M |
+| 19 | **History and waste insights** | Disposal history with restore, and simple charts from `/stats/waste`. | M |
+| 20 | **Favourite recipes** | A heart on each card and a Favourites tab. | S |
+| 21 | **Shelf-life suggestions** | Pre-fill "Best before" from the name or category, clearly marked as a suggestion. | S |
+| 22 | **Export** | Download CSV or JSON from Settings. | S |
+| 23 | **Edit conflict handling** | Send `If-Match`. On 412, offer to reload. Undo must use the version returned by the first edit. | S |
 
-- [x] Enforce `bestBefore` must be a future date on creation (also enforced on update when `bestBefore` is included in the partial payload)
-- [x] Normalise `name` input (trim whitespace via `.trim()` transform, same for `notes`; prevent duplicates (case-insensitive) in the same location via new `findByNameAndLocation` repository method + `ConflictError` → 409)
-- [x] Add maximum `quantity` bounds (100,000)
-- [x] Return structured error responses consistently (`ZodError` → 400, `NotFoundError` → 404, new `ConflictError` → 409, all as `{ error, details? }`)
+## Phase 4: Make adding and using food easier
 
----
+| # | Feature | Notes | Effort |
+|---|---|---|---|
+| 24 | **Faster add form** | Ask for name, quantity and date first, with the rest under "More options". Add "Save and add another" and name suggestions from history (which also set category, unit and location). | M |
+| 25 | **Add already-expired food** | The API rejects past dates on create, so users cannot record what is really in the fridge. Decide whether to allow it with a warning. | S |
+| 26 | **Restock flow** | Ticking a bought item offers to add it to inventory, pre-filled. | M |
+| 27 | **Bulk add and bulk actions** | A bulk endpoint with per-item results, and multi-select in the list. | M |
+| 28 | **Barcode scanning** | Camera scan with Open Food Facts lookup, following the recipe-provider adapter pattern. Needs CSP and camera permission changes. | L |
+| 29 | **Better recipes page** | Load saved or last results instead of a blank page with one button. Explain missing configuration. Highlight expiring ingredients, filter by time, add missing ingredients to the shopping list. Hide "0 min / 0 servings" when details are unavailable. | M |
+| 30 | **Installable app (PWA)** | Manifest, icons and offline shell. Offline editing would be a separate, larger piece. | M |
 
-## 7. Recipe Enrichment — ✅ Done
+## Phase 5: Accounts, notifications and sharing
 
-**Why:** The Spoonacular `findByIngredients` endpoint does not return `readyInMinutes` or `servings`. These are set to `0` in the current adapter.
-
-- [x] Call the Spoonacular `/recipes/{id}/information` endpoint to enrich results (`enrichAll`/`enrichOne` in `SpoonacularRecipeAdapter`, run concurrently via `Promise.allSettled`)
-- [x] Cache enriched results (in-memory TTL cache) to avoid redundant API calls and stay within rate limits (`TtlCache` in `src/adapters/outbound/recipe-provider/ttl-cache.ts`, 6h default TTL)
-- [x] Consider a circuit-breaker or graceful degradation if the Spoonacular API is unavailable (per-request 5s timeout via `AbortSignal.timeout`; failures degrade to `readyInMinutes: 0, servings: 0` without throwing; lightweight circuit breaker opens for 60s after 3 consecutive enrichment failures)
-
----
-
-## 8. Low-Stock Tracking — ✅ Done
-
-**Why:** The shopping summary currently only flags expiring items. Items that are simply running low (e.g., 1 egg left) are not surfaced.
-
-- [x] Add a `minimumQuantity` field to `FoodItem` (optional, user-defined threshold)
-- [x] Update `buildShoppingSummary` to include items below their minimum quantity (fixed a latent bug where the pre-filter on `bestBefore` made the `LOW_STOCK` branch unreachable; expiry reasons take precedence over `LOW_STOCK` when both apply)
-- [x] Add `LOW_STOCK` reason to `ShoppingItem` (the enum value already existed but was dead code; now reachable)
-- [x] SQLite adapter: added `minimum_quantity` column plus a `PRAGMA table_info` + `ALTER TABLE` guard so existing on-disk databases are migrated in place (no migration framework in this project)
-
----
-
-## 9. Notifications / Alert Polling — ✅ Done
-
-**Why:** Expiry alerts are only visible on-demand via `GET /alerts/expiry`. A proactive mechanism provides real value.
-
-- [x] Add a background job (`NotificationPoller` in `src/application/notification-poller.ts`, using `setInterval`) that checks for expiring items on a configurable interval (`NOTIFICATION_POLL_INTERVAL_MS`, default 1h); disabled in `test` env, started/stopped in `src/index.ts` with `SIGTERM`/`SIGINT` handlers for graceful shutdown
-- [x] Log alerts to stdout as a starting point (`ConsoleNotificationAdapter` in `src/adapters/outbound/notification/`)
-- [x] Design the notifier as an outbound port (`NotificationPort` in `src/core/ports/outbound/notification.port.ts`) so email/push/webhook adapters can be added later
-
----
-
-## 10. OpenAPI / Swagger Documentation — ✅ Done
-
-**Why:** Makes the API self-documenting and consumable by frontend clients or API testing tools.
-
-- [x] Add `@asteasolutions/zod-to-openapi` to generate an OpenAPI 3.0 spec from existing Zod schemas (`src/adapters/inbound/http/openapi/registry.ts` registers all 9 routes plus shared error/response component schemas; `spec.ts` generates and caches the document)
-- [x] Serve Swagger UI at `/api/docs` (via `swagger-ui-express`, wired in `app.ts`), backed by a raw spec at `/api/docs.json`
-- [x] Spec is generated directly from the domain Zod schemas (`FoodItemSchema`, `CreateFoodItemSchema`, `UpdateFoodItemSchema`, controller query schemas) — no hand-written duplicate spec, so it can't drift. `.openapi()` annotation calls are confined to the new `openapi/` adapter module, keeping `core/domain` free of infrastructure imports
-
----
-
-## 11. Authentication & Authorisation — ✅ Done
-
-**Why:** The API is currently open with no concept of users. Needed before any public or multi-user deployment.
-
-- [x] Add JWT-based authentication middleware (`jsonwebtoken` + `AuthServicePort`/`AuthService`, `src/application/auth.service.ts`; token verification (`jsonwebtoken`, `bcrypt`) is confined to the application/adapters layers, `core/domain` and `core/ports` stay infrastructure-free)
-- [x] Add a `users` table/repository (`UserRepositoryPort`, `SqliteUserRepository`, `InMemoryUserRepository`) and a login/register flow (`POST /api/v1/auth/register`, `POST /api/v1/auth/login`)
-- [x] Scope food items to a `userId`: added to the `FoodItem` domain type, threaded through `FoodItemRepositoryPort` methods (`findAll`, `findAllPaginated`, `findById`, `findByNameAndLocation`, `update`, `delete`), plus a `user_id` column + index on `SqliteFoodItemRepository` (same `PRAGMA table_info` + `ALTER TABLE` migration guard used for `minimum_quantity`)
-- [x] `InMemoryFoodItemRepository` updated to filter by `userId` too, so integration tests stay accurate
-- [x] `express-jwt`-style bearer middleware (`src/adapters/inbound/http/middleware/auth.middleware.ts`) applied to all `/food-items`, `/alerts`, `/recipes`, `/shopping-summary` routes (not `/health`, `/api/docs`, `/api/v1/auth/*`)
-- [x] OpenAPI registry updated with a `bearerAuth` securityScheme and all protected routes marked as requiring it
-- [x] The background `NotificationPoller` now fans out per-registered-user (via a new `UserRepositoryPort.listAll()`) since expiry alerts are user-scoped
-- [x] Hardened after independent review (two review agents + one QA agent converged on the same findings): `JWT_SECRET` now fails fast (throws at startup) instead of silently defaulting to an empty string outside `test` env — an empty HMAC secret would let anyone forge tokens; `AuthService`'s constructor also rejects an empty secret as defense-in-depth; `login` now runs a dummy `bcrypt.compare` against a fixed hash when the email isn't found, closing a timing side-channel that allowed user enumeration via response latency (status/message were already generic, but timing wasn't); the `user_id` migration now refuses to start (throws with a remediation hint) if it finds pre-existing rows with `NULL user_id`, rather than silently making them permanently invisible through every scoped query
-- [x] Added test coverage for the above: expired-token rejection, empty-secret constructor guard, and a migration-guard test asserting startup throws when orphaned (no-`user_id`) rows exist
-- Known, accepted limitation (not a blocker): tokens are not revocable — `verifyToken` checks signature/expiry only, not whether the referenced user still exists. Fine today since there's no user-deletion feature; would need a `findById` check per request (or a refresh-token strategy) if account deletion/deactivation is added later
-
----
-
-
-## 12. Containerisation — ✅ Done
-
-**Why:** Ensures consistent runtime across environments and simplifies deployment.
-
-- [x] Added a multi-stage `Dockerfile` (`node:24-slim` build stage running `npm ci && npm run build`, then `npm prune --omit=dev`; slim `node:24-slim` production stage copies the pruned `node_modules`, compiled `dist/`, and `package.json` from the build stage — no compiler toolchain in the final image, runs as an unprivileged `app` user, not root)
-- [x] Added `docker-compose.yml` for local development, bind-mounting `./data` to `/app/data` so the SQLite file persists across container restarts, reading env vars from `.env`, and mapping the configured `PORT`
-- [x] Added `.dockerignore` (`node_modules`, `dist`, `data`, `.env*` except `.env.example`, `.git`, tests, docs)
-- [x] Documented container usage in `README.md` ("Running with Docker" section) and cross-referenced from `docs/dev/developer-guide.md`
-- [x] Added a `docker-compose.yml` `healthcheck` against `GET /health` via `curl`
-- [x] Hardened after independent review: initial version ran as root and re-installed the full `python3/make/g++` compiler toolchain in the production stage (needed to (re)build `better-sqlite3`/`bcrypt` native bindings, but both stages already share the same `node:24-slim` base/libc, so this was unnecessary bloat/attack surface); fixed by building native modules once in the build stage, pruning dev dependencies, and copying the already-built `node_modules` into production — no toolchain ships in the final image, verified by `docker build` + manual `docker run`/`docker exec whoami` (confirmed non-root `app` user, ~516MB image, no `gcc`/`python3`/`make` present)
-- [x] Set an explicit `ENV DB_PATH=/app/data/myfood.db` default in the Dockerfile so the SQLite file always lands in the volume-mounted directory even if `DB_PATH` is omitted from `.env` (the bare-metal fallback in `src/config.ts` resolves elsewhere and isn't volume-mounted) — verified data persists across `docker restart` without `DB_PATH` being set at all, using only the image's built-in default
+| # | Feature | Notes | Effort |
+|---|---|---|---|
+| 31 | **Stay signed in** | The token is in `sessionStorage`, so closing the tab signs users out. Consider an `HttpOnly` cookie session, with CSRF protection. | M |
+| 32 | **Token revocation** | Needed before items 33 and 34. | M |
+| 33 | **Account self-service** | Change password and delete account (including all user data). | M |
+| 34 | **Email: password reset and expiry digest** | Users who forget a password are currently locked out, and notifications reach no one by default. | L |
+| 35 | **Household sharing** | Shared inventory and shopping list. Touches most repository methods, so write a design note first. | L |
 
 ---
 
-## 13. Deeper Readiness Check — ✅ Done
+## Engineering follow-ups
 
-**Why:** `GET /health` already exists (`src/adapters/inbound/http/app.ts`) and returns a static `{ status, service, timestamp }` payload, which is enough for a basic liveness probe but doesn't verify the database connection is actually usable.
+Carried over from earlier reviews and not re-verified in this one.
 
-- [x] Added `GET /health/ready`, which runs a trivial `SELECT 1` against the SQLite connection via a new `HealthCheckPort` (`core/ports/outbound/health-check.port.ts`), implemented by `SqliteHealthCheckAdapter` (wraps the `better-sqlite3` `Database` instance, exposed via a new `getConnection()` on `SqliteFoodItemRepository`) and `InMemoryHealthCheckAdapter` (always healthy, used for the `DB_PATH=:memory:` fallback and in tests); returns `200` on success, `503` on failure
-- [x] Wired in `src/index.ts` alongside the other outbound adapters; no auth required (registered in `app.ts` before the `/api/v1` router, same as `/health`)
-- [x] Excluded `/health` and `/health/ready` from `morgan` request logging noise via a `skip` predicate in `request-logger.middleware.ts`
-- [x] Added to the OpenAPI registry (200/503 responses documented, no security requirement)
-- [x] Useful once containerised (item 12) for a Docker/`docker-compose` healthcheck, and later for k8s readiness probes
+- **Concurrency:** only `PATCH` honours `If-Match`; consume, dispose and restore do not. A 412 response has no `ETag`.
+- **Auth:** the login limiter is per IP and email, with no per-email cap. Add a `lower(email)` unique index (migration 014 is free).
+- **Recipes:** no negative caching or circuit breaker on the search path, so a Spoonacular outage costs about 8 s per new request.
+- **Performance:** the dashboard makes one request per location for counts. A stats endpoint would replace them.
+- **Operations:** `/metrics`, coverage upload in CI, and a decision on single-instance SQLite versus Postgres.
+- **Dependencies:** plan `zod` 4, `express` 5, `vitest` (backend) and `better-sqlite3` upgrades. Consider moving `shadcn` to web `devDependencies`.
 
----
+## Definition of done for UI work
 
-## 14. Structured / Leveled Logging — ✅ Done
+- Works at mobile and desktop widths, in light and dark themes.
+- Keyboard accessible, with no new axe violations. Status is never shown by colour alone.
+- Has loading, empty and error states.
+- Web tests and e2e updated; `web/src/api/schema.d.ts` regenerated if the API changed.
 
-**Why:** `morgan` covers HTTP access logs, but application-level logs (config warnings, notification poller, Spoonacular circuit breaker events) currently use raw `console.log`/`console.warn` with inconsistent formatting.
+## Not covered by this review
 
-- [x] Introduced `pino` as a lightweight structured logger, exposed as a shared `logger` instance from `src/logger.ts` (top-level, alongside `config.ts`, since it's a cross-cutting concern kept out of `core/domain` and `core/ports`)
-- [x] Replaced ad-hoc `console.*` calls in `src/application/notification-poller.ts`, `src/adapters/outbound/recipe-provider/spoonacular.adapter.ts`, `src/adapters/outbound/notification/console-notification.adapter.ts`, `src/adapters/inbound/http/error-handler.ts`, and the `src/index.ts` startup banners with the shared logger (the `SPOONACULAR_API_KEY` warning in `src/config.ts` intentionally still uses `console.warn` — `logger.ts` imports `config.ts`, so using the logger there would be circular)
-- [x] Added a `LOG_LEVEL` env var (default `info`), read via `config.ts` following its existing pattern, documented in `.env.example`
-- [x] `test` env stays quiet: the logger is forced to `silent` level when `NODE_ENV=test`, mirroring the existing morgan suppression in `request-logger.middleware.ts`
-- [x] Updated tests that previously spied on `console.log`/`console.warn`/`console.error` (`console-notification.adapter.test.ts`, `notification-poller.test.ts`, `app.test.ts`) to spy on the shared `logger` instead
-- [x] Hardened after independent review: `error-handler.ts`'s catch-all handler originally logged the raw caught error object (`{ err }`) — for malformed JSON request bodies, Express's body-parser attaches the raw unparsed body (including plaintext passwords on `/auth/register`/`/auth/login`) as `.body` on the thrown `SyntaxError`, which would have been logged verbatim. Fixed by logging only a minimal safe subset (`name`, `message`, `stack`) instead of the raw object; verified via a live repro (malformed JSON with a password in the body no longer appears in log output)
+Dark theme appearance, real recipe results (no API key was used), non-Chromium browsers, real devices and testing with users.
 
----
+## Suggested order
 
-## 15. Rate Limiting & Basic Hardening — ✅ Done
-
-**Why:** The API has no protection against abusive clients, and this becomes more important once auth (item 11) makes per-user resource usage meaningful.
-
-- [x] Added `express-rate-limit`: a general limiter (`RATE_LIMIT_MAX`, default 200/15min/IP) applied to all `/api/v1` routes in `app.ts`, plus a stricter limiter on `/api/v1/recipes/suggestions` (`RECIPE_RATE_LIMIT_MAX`, default 20/15min/IP, since it proxies the metered Spoonacular API) and on `/api/v1/auth/register`/`/api/v1/auth/login` (`AUTH_RATE_LIMIT_MAX`, default 10/15min/IP, to mitigate brute-force/enumeration), both wired in `router.ts` (`src/adapters/inbound/http/middleware/rate-limit.middleware.ts`)
-- [x] Added `helmet`, applied globally in `app.ts` for standard security headers
-- [x] Added a request body size limit via `express.json({ limit: config.bodyLimit })` (`BODY_LIMIT`, default `100kb`)
-- [x] Rate limiting is skipped by default under `NODE_ENV=test` (mirroring the existing morgan/pino test-env suppression patterns) so the 184 pre-existing HTTP integration tests, which fire many rapid sequential requests, are unaffected; a `forceEnable` escape hatch on the limiter factories allows dedicated rate-limit tests to exercise real 429 behaviour without touching global env/config
-- [x] Added `.env.example`/README entries for `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, `RECIPE_RATE_LIMIT_MAX`, `BODY_LIMIT`
-- [x] Added tests (`rate-limit.middleware.test.ts`): confirms the real app's limiter is skipped in test env, confirms a low-max limiter does trigger 429, confirms helmet headers (`x-content-type-options`) are present, confirms an oversized JSON body is rejected with 413
-- [x] Hardened after independent review: the original 413 test used a bare throwaway Express app with no `errorHandler` at all, so it never actually exercised the real app's error-handling path — and the real path was broken (body-parser's `PayloadTooLargeError` fell through `error-handler.ts`'s generic branch and returned a raw **500** instead of 413). Fixed by adding an explicit `entity.too.large` check in `error-handler.ts` that returns a structured `413 { error }`, and added a second regression test that POSTs an oversized body through the real `buildTestApp()`/router/error-handler stack to catch this class of bug in future
-- Follow-up flagged by review, not yet addressed: no `app.set('trust proxy', ...)` is configured. Deployed behind a reverse proxy (nginx/ALB/k8s ingress), `express-rate-limit`'s default IP-keying would bucket all clients behind that proxy together (one abusive client could 429-lock out everyone) unless `trust proxy` is configured correctly for the actual deployment topology. Should be addressed (e.g. a `TRUST_PROXY` env var, explicit hop count) before any production deployment behind a proxy — tracked here rather than guessed at, since the correct value depends on infrastructure not yet decided
-
----
-
-## 16. CI Pipeline — ✅ Done
-
-**Why:** `lint`, `typecheck`, and `test` all exist as scripts but nothing currently runs them automatically on push/PR.
-
-- [x] Add a GitHub Actions workflow (`.github/workflows/ci.yml`) running `npm ci`, `npm run lint`, `npm run typecheck`, and `npm test` on Node 24 (via `.nvmrc`), on push/PR to any branch
-- [x] Cache npm deps via `actions/setup-node@v4`'s built-in `cache: 'npm'`
-- [x] Add a CI status badge to `README.md`
-- Not done (optional, left for later): uploading `vitest` coverage as a build artifact — `test:coverage` script exists but isn't wired into the workflow
-- Gate merges on this workflow passing once the repository has branch protection configured
-
----
-
-## 17. Database Migration Strategy — ✅ Done
-
-**Why:** Schema changes so far (`minimum_quantity` in item 8, and the prospective `user_id` in item 11) have been handled with ad-hoc `PRAGMA table_info` + `ALTER TABLE` guards directly in `SqliteFoodItemRepository`. This works but doesn't scale and has no rollback story.
-
-- [x] Built a hand-rolled numbered-migrations runner (`src/adapters/outbound/persistence/migrations/migration-runner.ts`) — no new dependency, `better-sqlite3` (already a dependency) is all that's required. Creates a `schema_migrations` table if missing, then runs any migrations not yet recorded as applied, each wrapped in a `db.transaction()` so a failing migration leaves no partial state
-- [x] Four numbered migration files encode the exact historical schema changes: `001-create-food-items.ts` (original table, pre-`minimum_quantity`/`user_id`), `002-add-minimum-quantity.ts`, `003-add-user-id-to-food-items.ts` (column + index), `004-create-users.ts`
-- [x] Idempotency/backfill strategy chosen: rather than a separate one-time detection-and-backfill pass, each migration's `up()` is written to be idempotent-safe on its own (`CREATE TABLE IF NOT EXISTS`, `PRAGMA table_info` column-existence check before `ALTER TABLE ADD COLUMN`, `CREATE INDEX IF NOT EXISTS`). This means it's always safe to run a migration against a database that already has that change physically present (via the old ad-hoc guards) — it's a no-op, gets recorded in `schema_migrations`, and the runner itself stays simple with no special-cased detection logic that could drift out of sync with what the migrations actually do
-- [x] Both `SqliteFoodItemRepository` and `SqliteUserRepository` open a connection to the same on-disk file and now run the same full `allMigrations` list at construction time (via `src/adapters/outbound/persistence/migrations/index.ts`), so a fresh database always ends up with the complete schema regardless of which repository is constructed first
-- [x] The orphaned-`user_id`-rows startup guard from item 11 is preserved, but kept *outside* the migration system as a `assertNoOrphanedUserIdRows()` check that runs on every `SqliteFoodItemRepository` construction — it's a runtime data invariant that needs re-checking on every startup, not a one-time schema change that should only run once
-- [x] Tests: unit tests for the runner itself (`migrations/__tests__/migration-runner.test.ts` — applies pending migrations in order, skips already-applied ones, records them in `schema_migrations`, rolls back a failing migration's partial changes via the transaction wrapper, and tolerates a table already present outside the migration system); a new `food-item.sqlite.repository.test.ts` case simulating a fully legacy on-disk database (ad-hoc `minimum_quantity`/`user_id` columns and index already present, no `schema_migrations` table, no `users` table) and confirming the runner brings it up to the current schema (all 4 migrations recorded, `users` table created) without errors and without touching the pre-existing row's data; the orphaned-rows guard test is preserved unchanged and still passes
-- [x] Full `SqliteFoodItemRepository`/`SqliteUserRepository` and overall test suites re-run clean after the refactor (196 tests passing, up from the 190 baseline)
-- [x] Hardened after independent review: the initial version read `schema_migrations` and ran pending migrations in *separate* transactions (one per migration plus an un-transacted read), which a live 8-concurrent-process reproduction confirmed was a genuine race — every racing process crashed (`UNIQUE constraint failed: schema_migrations.id` / `database is locked`) and migrations were left half-applied. Fixed by wrapping the entire "read applied ids -> run all pending -> record" pass in a single `db.transaction(...).exclusive()` call, so only one connection can run migrations at a time; a failure now rolls back the *whole* batch, not just the failing migration. Re-ran the same 8-concurrent-process reproduction after the fix: all 8 processes started successfully, and the resulting database had all 4 migrations recorded exactly once with the correct final schema. Added a regression test (`migration-runner.test.ts`) confirming a later migration's failure rolls back an earlier migration committed in the *same* run, not just its own changes
-
----
-
-## 18. Post-Completion Audit (items 1–17 all done) — ✅ Done (remaining backlog moved to `frontend-implementation.md`)
-
-**Why:** With the original 17-item backlog fully complete, three independent audits (security/architecture, product/feature-completeness, ops/reliability/DX) were run against the whole codebase to find what a senior engineer would flag before calling this production-ready. The following concrete bugs/gaps were found and fixed immediately; larger product features are logged below as new backlog items for future prioritization.
-
-### Fixed in this round
-
-- [x] **Graceful shutdown was completely broken** (confirmed live): `src/index.ts` never captured the `http.Server` returned by `app.listen(...)`, so `SIGTERM`/`SIGINT` only stopped the notification poller — the HTTP server kept accepting requests indefinitely and SQLite connections (`SqliteFoodItemRepository.close()`/`SqliteUserRepository.close()`, which already existed) were dead code, never called. Fixed: capture the server, close it (draining in-flight requests) before closing DB connections, with a 10s unref'd force-exit backstop and a re-entrancy guard against duplicate signals. Verified live with real `SIGTERM` against both SQLite-backed and in-memory-fallback modes — process now exits in ~1s instead of never.
-- [x] **No CORS configuration** — added the `cors` package with an allow-listed-origin approach (`CORS_ORIGIN`, comma-separated, warns if defaulting to `*` outside `test`), since this is a browser-facing JSON API (Swagger UI already implies browser consumption) that was previously unusable from any cross-origin frontend.
-- [x] **`trust proxy` unset** (self-flagged as a gap in item 15, now fixed) — added `TRUST_PROXY` env var, parsed via `config.ts` and applied via `app.set('trust proxy', ...)`, with a console warning if the value is unparseable rather than silently defaulting to `false`.
-- [x] **`npm audit`: 13 vulnerabilities (2 critical/3 high/8 moderate)** — ran `npm audit fix` (non-breaking only); down to 7, all transitive dev-tooling-only (vitest/vite/esbuild/uuid chain) requiring a breaking major-version bump (`--force`) deliberately left alone as a separate future upgrade decision, not silently forced through.
-- [x] **`/api/docs`/`/api/docs.json` were outside the rate limiter** — now wrapped in the general rate limiter (kept unauthenticated by design — public API docs are fine to browse without a token).
-- [x] **`JWT_SECRET` placeholder footgun** — `.env.example`'s literal placeholder value (`change_me_to_a_long_random_secret`) is now rejected at startup outside `test` env, the same fail-fast pattern as the empty-secret check.
-- [x] **README env var table out of sync** with `docs/dev/developer-guide.md` and `config.ts` — backfilled `NOTIFICATION_POLL_INTERVAL_MS`/`NOTIFICATION_WITHIN_DAYS`, plus documented the two new `CORS_ORIGIN`/`TRUST_PROXY` vars in both docs.
-- [x] **`NotificationPoller` had no per-user failure isolation** — one user's `getAlerts` throwing aborted the whole poll tick, silently skipping every other user that cycle. Now wrapped per-user in its own try/catch (logged, not fatal), with a test proving a second user still gets notified when the first user's lookup fails.
-- [x] Polish from a second review pass on this batch: added a re-entrancy guard to `shutdown()` (duplicate SIGTERM/SIGINT no longer runs the shutdown sequence twice) and a warning log for unparseable `TRUST_PROXY` values (previously silently fell back to `false` with no indication).
-
-### Remaining backlog
-
-The not-yet-implemented items surfaced by the audits have moved to [`frontend-implementation.md`](./frontend-implementation.md), alongside the frontend implementation plan.
-
-### Deferred dependency upgrades (from `npm audit fix` without `--force`)
-
-- Backend: `zod` 3 → 4 together with `@asteasolutions/zod-to-openapi` 7 → 9 (migrate schemas/OpenAPI registry); `vitest` 2 → 5 (clears the vite/esbuild chain); `uuid` 10 → ≥11.1.1 (advisory only affects v3/v5/v6 with a `buf` arg; `src` only uses `v4()` without `buf`, so not exploitable).
-- Web: `eslint` stays at 9 (jsx-a11y doesn't support 10) and `typescript` at 5.9 (typescript-eslint doesn't support 7); remaining `minimatch`/`undici`(jsdom) findings come from those pins and dev tooling.
-- Web: `shadcn` (with `ts-morph`/`minimatch`) is listed in `dependencies` rather than `devDependencies`; decide whether to move it so it stops showing in `npm audit --omit=dev`.
-- ~~**[Medium, product]** Restore/undispose endpoint (e.g. `POST /food-items/:id/restore`): the web UI cannot offer Undo for consumed/discarded items, and Undo for a hard delete re-creates the item with a new id.~~ Done: `POST /food-items/:id/restore`, plus disposal history, waste stats and partial consume.
-- Done: notification channels (console + signed webhook + composite; SMTP email deferred) and user settings (alert window, diet/intolerances via `complexSearch`, favourites, expiring-first ranking).
-- Done (item 32): shelf-life suggestions (`GET /food-items/shelf-life`), CSV/JSON export (`GET /food-items/export`) and a persisted shopping list (`/shopping/list*`, migration 010).
-
-- [x] Item 36 (auth/rate-limit hardening): per-account login limiter (`LOGIN_RATE_LIMIT_MAX`), 72-byte register password limit, `BCRYPT_COST`, production `CORS_ORIGIN` required, `DOCS_ENABLED`. Registration's 409 email enumeration is a deliberately accepted trade-off (email verification not implemented); rate-limit counters are in-memory/per-instance by design (shared store not implemented).
-- [x] Item 38 (optimistic concurrency/caching): `version` column (migration 015), optional `If-Match` on `PATCH /food-items/:id` (412 `PRECONDITION_FAILED`), `ETag`/`If-None-Match` on `GET /food-items/:id`, `Cache-Control: no-store` on `/api/v1`. Web `If-Match` wiring is a follow-up.
+Phase 1, then items 8-9, then 15-17 and 10-11. These give the most visible improvement for the least new backend work.

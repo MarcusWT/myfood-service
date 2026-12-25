@@ -11,4 +11,7 @@ export interface ExpiryAlertServicePort {
     withinDays?: number,
     options?: { fallbackDays?: number },
   ): Promise<ExpiryAlert[]>;
+
+  /** The window used when no explicit `withinDays` is given. */
+  getWindowDays(userId: string, options?: { fallbackDays?: number }): Promise<number>;
 }

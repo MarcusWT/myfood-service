@@ -1258,6 +1258,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/alerts/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the alert window used when withinDays is omitted */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Effective alert window in days */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertWindow"];
+                    };
+                };
+                /** @description Missing, invalid, or expired credentials */
+                401: {
+                    headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unexpected server error */
+                500: {
+                    headers: {
+                        /** @description Request correlation id (echoes a safe client-supplied X-Request-Id, else generated) */
+                        "X-Request-Id"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recipes/suggestions": {
         parameters: {
             query?: never;
@@ -2463,6 +2521,9 @@ export interface components {
             code: "VALIDATION_ERROR" | "MALFORMED_JSON" | "PAYLOAD_TOO_LARGE" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "TOKEN_INVALID" | "NOT_FOUND" | "ROUTE_NOT_FOUND" | "CONFLICT" | "DUPLICATE_ITEM" | "EMAIL_TAKEN" | "LIMIT_EXCEEDED" | "RATE_LIMITED" | "PRECONDITION_FAILED" | "PRECONDITION_REQUIRED" | "UPSTREAM_ERROR" | "INTERNAL_ERROR";
             requestId: string;
             details?: components["schemas"]["ValidationIssue"][];
+        };
+        AlertWindow: {
+            withinDays: number;
         };
         PublicUser: {
             /** Format: uuid */

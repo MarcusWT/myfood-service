@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { FoodItem, UpdateFoodItemInput, FoodItemFilter, DisposalOutcome, FoodItemSortInput, DEFAULT_FOOD_ITEM_SORT, expiryThreshold } from '../../../core/domain/food-item.js';
+import { FoodItem, UpdateFoodItemInput, FoodItemFilter, DisposalOutcome, FoodItemSortInput, DEFAULT_FOOD_ITEM_SORT, expiryThreshold, startOfUtcDay } from '../../../core/domain/food-item.js';
 import { Location } from '../../../core/domain/value-objects.js';
 import { PaginatedResult, PaginationInput, paginate } from '../../../core/domain/pagination.js';
 import { HistoryFilter, DisposalStatsRow, WasteStatsRange } from '../../../core/domain/disposal-history.js';
@@ -83,11 +83,11 @@ function buildWhereClause(
   }
   if (filter?.status) {
     const now = filter.now ?? new Date();
-    params.statusNow = now.toISOString();
+    params.statusToday = startOfUtcDay(now).toISOString();
     params.statusLimit = expiryThreshold(now, filter.expiringWithinDays ?? 7).toISOString();
-    if (filter.status === 'expired') conditions.push('best_before < @statusNow');
+    if (filter.status === 'expired') conditions.push('best_before < @statusToday');
     else if (filter.status === 'expiring') {
-      conditions.push('best_before >= @statusNow AND best_before <= @statusLimit');
+      conditions.push('best_before >= @statusToday AND best_before <= @statusLimit');
     } else conditions.push('best_before > @statusLimit');
   }
 

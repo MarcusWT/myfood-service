@@ -473,16 +473,16 @@ const P = { page: 1, limit: 50 };
       expect(res.data.map((i) => i.name)).toEqual(['past', 'edge']);
     });
 
-    it('status relative to a fixed now', async () => {
-      const now = new Date('2026-10-01T00:00:00.000Z');
+    it('status is relative to UTC calendar days', async () => {
+      const now = new Date('2026-10-01T12:00:00.000Z');
       await repo.save(make({ name: 'expired', bestBefore: new Date('2026-09-30T23:59:59.999Z') }));
-      await repo.save(make({ name: 'at-now', bestBefore: new Date('2026-10-01T00:00:00.000Z') }));
-      await repo.save(make({ name: 'at-limit', bestBefore: new Date('2026-10-04T00:00:00.000Z') }));
-      await repo.save(make({ name: 'fresh', bestBefore: new Date('2026-10-04T00:00:00.001Z') }));
+      await repo.save(make({ name: 'today', bestBefore: new Date('2026-10-01T00:00:00.000Z') }));
+      await repo.save(make({ name: 'at-limit', bestBefore: new Date('2026-10-04T23:59:59.999Z') }));
+      await repo.save(make({ name: 'fresh', bestBefore: new Date('2026-10-05T00:00:00.000Z') }));
       const run = async (status: 'expired' | 'expiring' | 'fresh') =>
         (await repo.findAllPaginated(USER, { status, now, expiringWithinDays: 3 }, P)).data.map((i) => i.name);
       expect(await run('expired')).toEqual(['expired']);
-      expect(await run('expiring')).toEqual(['at-now', 'at-limit']);
+      expect(await run('expiring')).toEqual(['today', 'at-limit']);
       expect(await run('fresh')).toEqual(['fresh']);
     });
 
@@ -554,17 +554,6 @@ const P = { page: 1, limit: 50 };
       const res = await repo.consume(item.id, USER, 1);
       expect(res?.disposition).toBe('CONSUMED');
       expect(await repo.findById(item.id, USER)).toBeNull();
-    });
-
-    it('status boundaries are exact 24h multiples across a DST change', async () => {
-      const now = new Date('2026-03-28T12:00:00.000Z');
-      const edge = new Date(now.getTime() + 3 * 86_400_000);
-      await repo.save(make({ name: 'edge', bestBefore: edge }));
-      await repo.save(make({ name: 'past', bestBefore: new Date(edge.getTime() + 1) }));
-      const run = async (status: 'expiring' | 'fresh') =>
-        (await repo.findAllPaginated(USER, { status, now, expiringWithinDays: 3 }, P)).data.map((i) => i.name);
-      expect(await run('expiring')).toEqual(['edge']);
-      expect(await run('fresh')).toEqual(['past']);
     });
 
     it('concurrent consumes never go negative', async () => {

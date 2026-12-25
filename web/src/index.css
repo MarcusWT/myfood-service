@@ -44,6 +44,8 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
   /* end status tokens */
   --shadow-card: var(--shadow-card-value);
   --shadow-card-hover: var(--shadow-card-hover-value);
@@ -96,6 +98,8 @@
   --warning-foreground: oklch(0.3 0.07 70);
   --success: oklch(0.92 0.1 150);
   --success-foreground: oklch(0.3 0.08 150);
+  --danger: oklch(0.92 0.045 25);
+  --danger-foreground: oklch(0.44 0.17 27);
   /* end status tokens */
   --shadow-card-value: 0 1px 2px oklch(0 0 0 / 6%), 0 1px 3px oklch(0 0 0 / 8%);
   --shadow-card-hover-value: 0 4px 12px oklch(0 0 0 / 10%), 0 2px 4px oklch(0 0 0 / 8%);
@@ -140,6 +144,8 @@
   --warning-foreground: oklch(0.95 0.1 90);
   --success: oklch(0.33 0.07 150);
   --success-foreground: oklch(0.92 0.1 150);
+  --danger: oklch(0.35 0.1 25);
+  --danger-foreground: oklch(0.93 0.045 20);
   /* end status tokens */
   --shadow-card-value: 0 1px 2px oklch(0 0 0 / 30%);
   --shadow-card-hover-value: 0 6px 16px oklch(0 0 0 / 40%);
@@ -179,4 +185,26 @@
   [role='button'] {
     min-width: 44px;
   }
+}
+
+/*
+ * Persistent bottom toasts would cover the item dialog's Save and Cancel. Below 1288px the
+ * bottom-right toaster (356px + 32px offset) overlaps the centred 512px dialog at any height.
+ */
+@media (max-width: 1287px) {
+  body:has([data-slot='dialog-content']) [data-sonner-toaster] {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Lets the last row scroll clear of them. */
+  body:has([data-sonner-toast]) #main-content {
+    padding-bottom: 10rem;
+  }
+}
+
+/* Sonner's light success text is below 4.5:1, and Undo toasts now stay on screen. */
+[data-sonner-toaster][data-sonner-theme='light'] {
+  --success-text: hsl(140 100% 21%);
 }

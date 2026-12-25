@@ -19,6 +19,7 @@ test('auth pages have no axe violations', async ({ page }) => {
 });
 
 test('app pages have no axe violations, set titles and move focus', async ({ page }) => {
+  test.slow();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const email = `a11y-${Date.now()}-${test.info().project.name}@example.com`;
   await page.goto('/register');
@@ -47,4 +48,104 @@ test('app pages have no axe violations, set titles and move focus', async ({ pag
   await page.getByRole('button', { name: 'Add item' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await audit(page);
+
+  await auditExpiryAndUndo(page);
 });
+
+const mockItem = (name: string, days: number) => {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + days);
+  const bestBefore = date.toISOString();
+  return {
+    id: name,
+    userId: 'u',
+    name,
+    quantity: 1,
+    unit: 'UNITS',
+    location: 'FRIDGE',
+    category: 'DAIRY',
+    bestBefore,
+    addedAt: bestBefore,
+    updatedAt: bestBefore,
+    version: 1,
+  };
+};
+
+// The API rejects past dates, so expired items have to be mocked.
+// Called from a signed-in test: another registration would exceed the auth rate limit.
+async function auditExpiryAndUndo(page: Page) {
+  const items = [
+    mockItem('Expired item', -3),
+    mockItem('Today item', 0),
+    mockItem('Soon item', 2),
+    mockItem('Later item', 10),
+  ];
+  await page.route('**/api/v1/food-items?*', (route) =>
+    route.fulfill({ json: { data: items, total: items.length, page: 1, limit: 20 } }),
+  );
+  await page.route('**/api/v1/food-items/*/dispose', (route) => route.fulfill({ json: items[0] }));
+  await page.route('**/api/v1/alerts/expiry*', (route) =>
+    route.fulfill({
+      json: items.map((item, i) => ({
+        item,
+        daysUntilExpiry: [-3, 0, 2, 10][i],
+        status: ['EXPIRED', 'CRITICAL', 'CRITICAL', 'WARNING'][i],
+      })),
+    }),
+  );
+  await page.route('**/api/v1/shopping/summary', (route) =>
+    route.fulfill({
+      json: {
+        generatedAt: null,
+        totalItems: 3,
+        byCategory: {
+          DAIRY: ['EXPIRED', 'EXPIRING_SOON', 'LOW_STOCK'].map((reason) => ({
+            name: reason,
+            category: 'DAIRY',
+            reason,
+          })),
+        },
+      },
+    }),
+  );
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => localStorage.setItem('myfood.theme', t), theme);
+    await page.reload();
+    for (const [link, text] of [
+      ['Dashboard', 'Expired 3 days ago'],
+      ['Alerts', 'Expired 3 days ago'],
+      ['Shopping', 'Expiring soon'],
+      ['Inventory', 'Expired 3 days ago'],
+    ]) {
+      await goTo(page, link);
+      await expect(page.getByText(text).first()).toBeVisible();
+      await audit(page);
+    }
+    await page.getByRole('button', { name: /^Expires in .*Later item$/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Best before' })).toBeVisible();
+    await audit(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Consumed Soon item' }).click();
+    await expect(page.getByText('Marked "Soon item" as consumed')).toBeVisible();
+    await audit(page);
+  }
+
+  // A persistent toast must not cover the dialog's actions.
+  await page.getByRole('button', { name: 'Consumed Later item' }).click();
+  await page.getByRole('button', { name: 'Add item' }).click();
+  const dialog = page.getByRole('dialog');
+  const original = page.viewportSize()!;
+  // Wide but short screens, where the toaster sits over the bottom of the dialog.
+  for (const size of [
+    original,
+    { width: 915, height: 412 },
+    { width: 700, height: 500 },
+    { width: 640, height: 400 },
+  ]) {
+    await page.setViewportSize(size);
+    await dialog.getByRole('button', { name: 'Save' }).click({ trial: true });
+    await dialog.getByRole('button', { name: 'Cancel' }).click({ trial: true });
+  }
+  await page.setViewportSize(original);
+}

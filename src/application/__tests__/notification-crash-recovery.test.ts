@@ -33,7 +33,7 @@ describe('crash between channel marks and poller mark', () => {
       create: vi.fn(),
       listAll: vi.fn().mockResolvedValue([user]),
     } as unknown as UserRepositoryPort;
-    const alertService = { getAlerts: vi.fn().mockResolvedValue(alerts) };
+    const alertService = { getAlerts: vi.fn().mockResolvedValue(alerts), getWindowDays: vi.fn() };
     const poller = new NotificationPoller(alertService, composite, users, log, 1000, 5, () => now);
 
     expect(await log.filterUnsent(user.id, alerts, day)).toHaveLength(1);

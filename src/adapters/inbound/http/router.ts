@@ -32,6 +32,7 @@ export function createRouter({ controllers, authService }: RouterDependencies): 
 
   // Expiry Alerts
   router.get('/alerts/expiry', requireAuth, controllers.expiryAlert.getAlerts);
+  router.get('/alerts/window', requireAuth, controllers.expiryAlert.getWindow);
 
   // User settings
   router.get('/settings', requireAuth, controllers.settings.getSettings);

@@ -15,4 +15,8 @@ export class ExpiryAlertController {
     const alerts = await this.service.getAlerts(getUserId(req), withinDays);
     res.json(alerts);
   });
+
+  getWindow = asyncHandler(async (req, res) => {
+    res.json({ withinDays: await this.service.getWindowDays(getUserId(req)) });
+  });
 }

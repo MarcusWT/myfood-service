@@ -56,7 +56,7 @@ export function ItemFormDialog({ item, open, onOpenChange }: DialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !(busy && !o) && onOpenChange(o)}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-lg [@media(max-height:24rem)]:overflow-y-auto">
         <ItemForm
           key={shown?.id ?? 'new'}
           item={shown}
@@ -187,110 +187,120 @@ function ItemForm({
           {item ? 'Update the details of this item.' : 'Add a food item to your inventory.'}
         </DialogDescription>
       </DialogHeader>
-      <form onSubmit={onSubmit} noValidate className="space-y-3">
-        {formError && <FormError>{formError}</FormError>}
-        <div className="space-y-1">
-          <Label htmlFor="name">Name</Label>
-          <Input id="name" {...a11y('name')} {...register('name')} />
-          {err('name')}
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="flex min-h-0 flex-1 flex-col gap-3 [@media(max-height:24rem)]:flex-none"
+      >
+        {/* Only the fields scroll, so the footer never covers a focused field. */}
+        <div
+          data-slot="dialog-body"
+          className="-mx-4 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-1 [@media(max-height:24rem)]:flex-none [@media(max-height:24rem)]:overflow-visible"
+        >
           <div className="space-y-1">
-            <Label htmlFor="quantity">Quantity</Label>
-            <Input
-              id="quantity"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              {...a11y('quantity')}
-              {...register('quantity')}
-            />
-            {err('quantity')}
+            <Label htmlFor="name">Name</Label>
+            <Input id="name" {...a11y('name')} {...register('name')} />
+            {err('name')}
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="unit">Unit</Label>
-            <NativeSelect id="unit" {...register('unit')}>
-              {UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {label(u)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="location">Location</Label>
-            <NativeSelect id="location" {...register('location')}>
-              {LOCATIONS.map((u) => (
-                <option key={u} value={u}>
-                  {label(u)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="category">Category</Label>
-            <NativeSelect id="category" {...register('category')}>
-              {CATEGORIES.map((u) => (
-                <option key={u} value={u}>
-                  {label(u)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="bestBefore">Best before</Label>
-            <Input
-              id="bestBefore"
-              type="date"
-              {...a11y('bestBefore')}
-              {...register('bestBefore')}
-            />
-            <div className="flex flex-wrap gap-1">
-              {PRESETS.map((p) => (
-                <Button
-                  key={p.label}
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={() =>
-                    setValue('bestBefore', toLocalDateInput(p.apply(new Date())), {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    })
-                  }
-                >
-                  {p.label}
-                </Button>
-              ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="quantity">Quantity</Label>
+              <Input
+                id="quantity"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                {...a11y('quantity')}
+                {...register('quantity')}
+              />
+              {err('quantity')}
             </div>
-            {err('bestBefore')}
+            <div className="space-y-1">
+              <Label htmlFor="unit">Unit</Label>
+              <NativeSelect id="unit" {...register('unit')}>
+                {UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {label(u)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="location">Location</Label>
+              <NativeSelect id="location" {...register('location')}>
+                {LOCATIONS.map((u) => (
+                  <option key={u} value={u}>
+                    {label(u)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="category">Category</Label>
+              <NativeSelect id="category" {...register('category')}>
+                {CATEGORIES.map((u) => (
+                  <option key={u} value={u}>
+                    {label(u)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="bestBefore">Best before</Label>
+              <Input
+                id="bestBefore"
+                type="date"
+                {...a11y('bestBefore')}
+                {...register('bestBefore')}
+              />
+              <div className="flex flex-wrap gap-1">
+                {PRESETS.map((p) => (
+                  <Button
+                    key={p.label}
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() =>
+                      setValue('bestBefore', toLocalDateInput(p.apply(new Date())), {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+              {err('bestBefore')}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="minimumQuantity">Low-stock threshold</Label>
+              <Input
+                id="minimumQuantity"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                {...a11y('minimumQuantity')}
+                {...register('minimumQuantity')}
+              />
+              {err('minimumQuantity')}
+            </div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="minimumQuantity">Low-stock threshold</Label>
-            <Input
-              id="minimumQuantity"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              {...a11y('minimumQuantity')}
-              {...register('minimumQuantity')}
-            />
-            {err('minimumQuantity')}
+            <Label htmlFor="notes">Notes</Label>
+            <Textarea id="notes" {...a11y('notes', 'notes-count')} {...register('notes')} />
+            <p
+              id="notes-count"
+              aria-live="polite"
+              className={`text-right text-xs ${overLimit ? 'text-destructive' : 'text-muted-foreground'}`}
+            >
+              {notesLength}/{NOTES_MAX}
+            </p>
+            {err('notes')}
           </div>
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="notes">Notes</Label>
-          <Textarea id="notes" {...a11y('notes', 'notes-count')} {...register('notes')} />
-          <p
-            id="notes-count"
-            aria-live="polite"
-            className={`text-right text-xs ${overLimit ? 'text-destructive' : 'text-muted-foreground'}`}
-          >
-            {notesLength}/{NOTES_MAX}
-          </p>
-          {err('notes')}
-        </div>
-        <DialogFooter>
+        {formError && <FormError>{formError}</FormError>}
+        <DialogFooter className="flex-row justify-end *:flex-1 sm:*:flex-none">
           <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
             Cancel
           </Button>

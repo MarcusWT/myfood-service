@@ -57,11 +57,11 @@ Follow the hexagonal order: ports, then service, then adapters, then wiring in `
 - [x] TanStack Query, with filters (location, category, name) and page in URL search params.
 - [x] List (single responsive DOM: stacked card on mobile, row on desktop; not a literal `<table>`), debounced search, server-side pagination.
 - [x] Create and edit dialogs with React Hook Form and Zod. Map 400 `details` to field errors, show a duplicate message on 409, and handle the future-only `bestBefore` rule.
-- [x] Row actions: Consumed, Discarded, Remove (hard delete), each with confirmation.
+- [x] Row actions: Consumed and Discarded (one tap, with Undo), Remove (hard delete, with confirmation).
 - [x] Low-stock and expiry badges that use text and icons, not colour alone.
 
 **Phase 3 status: complete** (16 web tests total, 7 for inventory). Notes:
-- `src/inventory/`: `api.ts` (TanStack Query hooks; mutations invalidate `food-items`, `alerts`, `shopping` keys for Phase 4), `InventoryPage` (filters/search/page live in URL params; 300ms debounced name search resets page), `ItemRow` (actions with `AlertDialog` confirmation, status badges with icon + text), `ItemFormDialog` (create/edit).
+- `src/inventory/`: `api.ts` (TanStack Query hooks; mutations invalidate `food-items`, `alerts`, `shopping` keys for Phase 4), `InventoryPage` (filters/search/page live in URL params; 300ms debounced name search resets page), `ItemRow` (Remove uses an `AlertDialog` confirmation; one expiry badge per row with the date in a popover, `ItemExpiry`), `ItemFormDialog` (create/edit).
 - Form values are strings converted on submit. `bestBefore` is sent as end of the chosen local day so "today" counts as future. On edit it is only sent if changed (API rejects past dates). 409 -> error on the name field; 400 `details` mapped to fields.
 - Native `<select>` is used for forms/filters (simpler and more accessible than the Base UI select); `Select`/`Table` shadcn components were added but are unused.
 - `QueryClientProvider` is in `main.tsx` and `src/test/render.tsx`. `AppLayout` provides the header/logout; `HomePage` removed. Test fixtures in `src/test/fixtures.ts`.
@@ -122,7 +122,7 @@ Items not required for the UI. Deferred.
 
 - **Loading states**: use `Skeleton` (`components/ui/skeleton.tsx`) inside `LoadingRegion` (`components/LoadingSkeleton.tsx`, `role="status" aria-busy`, sr-only label, decorative children aria-hidden). Skeleton files: `overview/AlertsListSkeleton`, `overview/ShoppingListSkeleton`, `recipes/RecipesSkeleton`; dashboard stat values use an inline `Skeleton`.
 - **Empty states**: `EmptyState` is only shown once data has loaded successfully and is empty (never while loading or on error); title is plain text, optional CTA (link via `to`). Error states stay as `role="alert"` text.
-- **Dashboard data sources** (existing endpoints only): "Items in stock" and the per-location breakdown come from `useLocationCounts()` (one `GET /food-items?location=X&page=1&limit=1` per location, reading `total`, keys `['food-items','count',location]`); alerts from `/alerts/expiry?withinDays=3`; "Running low" is `LOW_STOCK` entries of `/shopping/summary`. Each section handles its own error with Retry. Follow-up: replace the 3 count requests (and a real low-stock list) with a stats endpoint once the backend offers one (backend item 28).
+- **Dashboard data sources** (existing endpoints only): "Items in stock" and the per-location breakdown come from `useLocationCounts()` (one `GET /food-items?location=X&page=1&limit=1` per location, reading `total`, keys `['food-items','count',location]`); alerts from `/alerts/expiry` (no `withinDays`; the label comes from `/alerts/window`); "Running low" is `LOW_STOCK` entries of `/shopping/summary`. Each section handles its own error with Retry. Follow-up: replace the 3 count requests (and a real low-stock list) with a stats endpoint once the backend offers one (backend item 28).
 - **Recipes cache**: `useRecipeSuggestions()` is a disabled query (`['recipes',{limit:10}]`, staleTime 5 min, gcTime 30 min, no retry) triggered by the button via `refetch()`; results survive navigation, a failed refresh keeps the previous results plus an alert. The auth layer clears the query cache on logout.
 - **Shopping checklist**: ticks live in `localStorage` under `myfood.shopping.checked.<userId>` (JSON string[] of `category|name|reason` keys). Keys are per user and intentionally NOT cleared on logout; stale keys are pruned only after a successful load. Copy/Share use unchecked items (all if everything is checked).
 
@@ -130,7 +130,7 @@ Items not required for the UI. Deferred.
 
 - **Selects**: use `NativeSelect` (`components/ui/native-select.tsx`) for all selects (form + filters), not a raw `<select>`.
 - **Dialogs**: `ItemFormDialog({item?, open, onOpenChange})` is always mounted by its parent with controlled `open` (so exit animations run); the inner form remounts per open and the last item is retained while closing. Closing/Cancel are blocked while submitting. `ItemList` owns one form dialog and one `ItemActionDialog` for all rows.
-- **Toasts** (`sonner`, `lib/toast.ts`, `<Toaster />` in `App.tsx`) live in the mutation hooks in `inventory/api.ts`. Undo: update (PATCHes previous values; skipped if bestBefore changed) and remove (re-POSTs the item only if its bestBefore is still in the future; new id/timestamps). Dispose has NO Undo (no restore endpoint). The item form passes `quietErrors` so field-mapped 400/409 stay inline.
+- **Toasts** (`sonner`, `lib/toast.ts`, `<Toaster />` in `App.tsx`) live in the mutation hooks in `inventory/api.ts`. Undo: update (PATCHes previous values; skipped if bestBefore changed) and remove (re-POSTs the item only if its bestBefore is still in the future; new id/timestamps). Dispose Undo calls `/restore` and stays until dismissed. The item form passes `quietErrors` so field-mapped 400/409 stay inline.
 - **Filters**: `useInventoryFilters` (URL params, debounced search via `hooks/useDebouncedValue`, page reset on filter change, chips, clear) + `components/Pagination` (`getPageRange`).
 - **Deferred**: sort, low-stock and expiring-before filters need backend item 28; no such controls exist yet.
 

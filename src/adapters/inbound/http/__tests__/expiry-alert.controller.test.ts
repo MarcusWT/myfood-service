@@ -77,4 +77,28 @@ describe('ExpiryAlertController (HTTP)', () => {
       expect(res.status).toBe(400);
     });
   });
+
+  describe('GET /api/v1/alerts/window', () => {
+    const getWindow = (auth: string) =>
+      request(app).get('/api/v1/alerts/window').set('Authorization', auth);
+
+    it('requires a token', async () => {
+      const res = await request(app).get('/api/v1/alerts/window');
+      expect(res.status).toBe(401);
+    });
+
+    it('returns the default, then each user\'s saved value', async () => {
+      expect((await getWindow(authHeader)).body).toEqual({ withinDays: 7 });
+
+      const put = await request(app)
+        .put('/api/v1/settings')
+        .set('Authorization', authHeader)
+        .send({ alertWithinDays: 5, diet: null, intolerances: [], channel: 'console' });
+      expect(put.status).toBe(200);
+      expect((await getWindow(authHeader)).body).toEqual({ withinDays: 5 });
+
+      const other = await registerTestUser(app, { email: 'other@example.com' });
+      expect((await getWindow(other.authHeader)).body).toEqual({ withinDays: 7 });
+    });
+  });
 });

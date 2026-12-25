@@ -169,7 +169,7 @@ Every error response has the same JSON shape; `error` is the human-readable mess
 | Method | Path | Description |
 |--------|------|-------------|
 | `POST` | `/food-items` | Add a new food item |
-| `GET` | `/food-items` | List items. Filters: `location`, `category`, `name`, `lowStock=true|false`, `expiringBefore=<ISO date>` (inclusive, includes expired; a date-only value means the end of that UTC day), `status=expired|expiring|fresh` (relative to now; `expiring` uses the global `EXPIRY_ALERT_DEFAULT_DAYS` as `now + N×24h` and may differ from `/alerts` for users with a custom `alertWithinDays`). Sort: `sort=bestBefore|name|addedAt|quantity` (default `bestBefore`), `order=asc|desc` (default `asc`; ties broken by id). Pagination: `page` (>=1, default 1), `limit` (1–100, default 20). Response includes `totalPages` (`0` when there are no items). Invalid values return 400 |
+| `GET` | `/food-items` | List items. Filters: `location`, `category`, `name`, `lowStock=true|false`, `expiringBefore=<ISO date>` (inclusive, includes expired; a date-only value means the end of that UTC day), `status=expired|expiring|fresh` (by UTC calendar day; `expiring` covers today through the end of day today+`EXPIRY_ALERT_DEFAULT_DAYS` and may differ from `/alerts` for users with a custom `alertWithinDays`). Sort: `sort=bestBefore|name|addedAt|quantity` (default `bestBefore`), `order=asc|desc` (default `asc`; ties broken by id). Pagination: `page` (>=1, default 1), `limit` (1–100, default 20). Response includes `totalPages` (`0` when there are no items). Invalid values return 400 |
 | `GET` | `/food-items/history` | Disposal history (`?outcome=CONSUMED|DISCARDED&from=&to=&page=&limit=`; date-only `from` = start of that UTC day, date-only `to` = end of it), newest `disposedAt` first, same paginated envelope |
 | `POST` | `/food-items/:id/consume` | Consume part of an item: body `{amount}` (> 0). Returns `{item, disposed, lowStock}`; if `amount >= quantity` the item is disposed as `CONSUMED` (`disposed: true`). Partial consumes create no history or stats; only the final full consume counts as a consumed item. Note the response shape differs from `/dispose` |
 | `POST` | `/food-items/:id/restore` | Restore a disposed item to the active list (404 if not disposed, 409 if an active item with the same name/location exists) |
@@ -210,7 +210,7 @@ Every error response has the same JSON shape; `error` is the human-readable mess
 GET /api/v1/alerts/expiry?withinDays=7
 ```
 
-Returns all items expiring within the specified number of days (default: 7), including already-expired items. Each alert includes a `status`:
+Returns all items expiring within the specified number of days, including already-expired items. Without `withinDays` the user's `alertWithinDays` setting applies, else `EXPIRY_ALERT_DEFAULT_DAYS` (default 7). `GET /api/v1/alerts/window` returns that effective value as `{ "withinDays": n }`. Days are counted as UTC calendar days (best before today = 0, tomorrow = 1, yesterday = -1 and expired), and the window includes the whole of day today+`withinDays`. The web app shows days by the viewer's local calendar date. Each alert includes a `status`:
 
 - `EXPIRED` — past best before date
 - `CRITICAL` — 0–2 days remaining

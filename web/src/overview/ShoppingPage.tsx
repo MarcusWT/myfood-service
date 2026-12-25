@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/auth/AuthProvider';
 import { label } from '@/inventory/constants';
 import { copyText } from '@/lib/clipboard';
+import { formatQuantity } from '@/lib/quantity';
 import { PageHeader } from '@/shell/PageHeader';
 import { useShoppingSummary } from './api';
 import { ReasonBadge } from './ReasonBadge';
@@ -133,8 +134,7 @@ export function ShoppingPage() {
                     </label>
                     {i.currentQuantity !== undefined && (
                       <span className="text-sm text-muted-foreground">
-                        {i.currentQuantity}
-                        {i.currentUnit ? ` ${label(i.currentUnit)}` : ''}
+                        {formatQuantity(i.currentQuantity, i.currentUnit, i.name)}
                       </span>
                     )}
                     <ReasonBadge reason={i.reason} />

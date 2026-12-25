@@ -1,4 +1,4 @@
-import { expiryThreshold } from '../core/domain/food-item.js';
+import { expiryThreshold, isExpired } from '../core/domain/food-item.js';
 import { Recipe } from '../core/domain/recipe.js';
 import { RecipeServicePort } from '../core/ports/inbound/recipe.service.port.js';
 import { FoodItemRepositoryPort } from '../core/ports/outbound/food-item.repository.port.js';
@@ -41,7 +41,7 @@ export class RecipeService implements RecipeServicePort {
     const now = new Date();
     const seen = new Set<string>();
     const sorted = items
-      .filter((item) => item.bestBefore >= now)
+      .filter((item) => !isExpired(item, now))
       .sort(
         (x, y) =>
           x.bestBefore.getTime() - y.bestBefore.getTime() || x.name.localeCompare(y.name),

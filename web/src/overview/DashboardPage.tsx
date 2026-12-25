@@ -1,16 +1,30 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Package, Plus, ShoppingCart } from 'lucide-react';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
+import { ExpiryBadge } from '@/components/ExpiryBadge';
 import { StatCard } from '@/components/StatCard';
 import { ItemFormDialog } from '@/inventory/ItemFormDialog';
 import { LOCATIONS, label } from '@/inventory/constants';
-import { statusText } from '@/lib/expiry';
+import { daysUntil, expiryState, expiryText, type ExpiryState } from '@/lib/expiry';
+import { formatQuantity } from '@/lib/quantity';
 import { PageHeader } from '@/shell/PageHeader';
-import { lowStockEntries, useAlerts, useLocationCounts, useShoppingSummary } from './api';
+import {
+  lowStockEntries,
+  useAlerts,
+  useAlertWindow,
+  useLocationCounts,
+  useShoppingSummary,
+} from './api';
+
+function expiringLabel(days: number | undefined): string {
+  if (days === undefined) return 'Expiring soon';
+  if (days === 0) return 'Expiring today or expired';
+  return `Expiring within ${days} ${days === 1 ? 'day' : 'days'}`;
+}
 
 function SectionError({ what, onRetry }: { what: string; onRetry: () => void }) {
   return (
@@ -28,7 +42,8 @@ function SectionError({ what, onRetry }: { what: string; onRetry: () => void }) 
 export function DashboardPage() {
   const [adding, setAdding] = useState(false);
   const locations = useLocationCounts();
-  const alerts = useAlerts(3);
+  const alerts = useAlerts();
+  const alertWindow = useAlertWindow();
   const shopping = useShoppingSummary();
   const lowStock = lowStockEntries(shopping.data);
 
@@ -37,21 +52,14 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Dashboard" />
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setAdding(true)}>
-          <Plus aria-hidden="true" /> Add item
-        </Button>
-        <Link to="/alerts" className={buttonVariants({ variant: 'outline' })}>
-          View alerts
-        </Link>
-        <Link to="/shopping" className={buttonVariants({ variant: 'outline' })}>
-          Shopping list
-        </Link>
-        <Link to="/recipes" className={buttonVariants({ variant: 'outline' })}>
-          Recipe ideas
-        </Link>
-      </div>
+      <PageHeader
+        title="Dashboard"
+        actions={
+          <Button onClick={() => setAdding(true)}>
+            <Plus aria-hidden="true" /> Add item
+          </Button>
+        }
+      />
       <ItemFormDialog open={adding} onOpenChange={setAdding} />
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -63,7 +71,7 @@ export function DashboardPage() {
           value={value(locations.total, locations.isError)}
         />
         <StatCard
-          label="Expiring within 3 days"
+          label={expiringLabel(alertWindow.data)}
           icon={AlertTriangle}
           tone="warning"
           to="/alerts"
@@ -118,19 +126,22 @@ export function DashboardPage() {
         )}
         {alerts.data && alerts.data.length > 0 && (
           <ul className="space-y-1">
-            {alerts.data.slice(0, 3).map((a) => (
-              <li key={a.item.id}>
-                <Link
-                  to={`/inventory?name=${encodeURIComponent(a.item.name)}`}
-                  className="flex justify-between rounded-md border p-2 hover:bg-muted"
-                >
-                  <span>{a.item.name}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {statusText(a.status, a.daysUntilExpiry)}
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {alerts.data.slice(0, 3).map((a) => {
+              const days = daysUntil(a.item.bestBefore) ?? a.daysUntilExpiry;
+              return (
+                <li key={a.item.id}>
+                  <Link
+                    to={`/inventory?name=${encodeURIComponent(a.item.name)}`}
+                    className="flex items-center justify-between gap-2 rounded-md border p-2 hover:bg-muted"
+                  >
+                    <span>{a.item.name}</span>
+                    <ExpiryBadge state={expiryState(days) as Exclude<ExpiryState, 'none'>}>
+                      {expiryText(days)}
+                    </ExpiryBadge>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -151,8 +162,7 @@ export function DashboardPage() {
                   <span>{e.name}</span>
                   {e.currentQuantity !== undefined && (
                     <span className="text-sm text-muted-foreground">
-                      {e.currentQuantity}
-                      {e.currentUnit ? ` ${label(e.currentUnit)}` : ''}
+                      {formatQuantity(e.currentQuantity, e.currentUnit, e.name)}
                     </span>
                   )}
                 </li>

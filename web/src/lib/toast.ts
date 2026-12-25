@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { ApiError } from '@/api/errors';
 
@@ -13,7 +14,12 @@ export function toastError(e: unknown, fallback?: string) {
 
 export function toastSuccess(
   message: string,
-  opts: { undo?: () => Promise<unknown> | unknown; undoLabel?: string } = {},
+  opts: {
+    undo?: () => Promise<unknown> | unknown;
+    undoLabel?: ReactNode;
+    duration?: number;
+    description?: ReactNode;
+  } = {},
 ) {
   if (!opts.undo) {
     toast.success(message);
@@ -22,7 +28,8 @@ export function toastSuccess(
   const undo = opts.undo;
   let used = false;
   toast.success(message, {
-    duration: 8000,
+    duration: opts.duration ?? 8000,
+    description: opts.description,
     action: {
       label: opts.undoLabel ?? 'Undo',
       onClick: () => {

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { api } from '@/api/client';
 import { ApiError } from '@/api/errors';
 import { onUnauthorized, session } from './session';
@@ -37,6 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (wasExpired = false) => {
       session.clear();
       queryClient.clear();
+      // Persistent toasts would otherwise show item names to the next user.
+      toast.dismiss();
       setUser(null);
       setExpired(wasExpired);
       setStatus('unauthenticated');
@@ -88,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const establish = useCallback((token: string, u: User) => {
+    toast.dismiss();
     session.setToken(token);
     setUser(u);
     setExpired(false);

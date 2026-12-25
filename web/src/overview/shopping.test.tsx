@@ -63,7 +63,18 @@ describe('shopping page', () => {
     renderApp('/shopping');
     expect(await screen.findByText('Low stock')).toBeInTheDocument();
     expect(screen.getByText('Expired')).toBeInTheDocument();
-    expect(screen.getByText('Expiring soon')).toBeInTheDocument();
+    expect(screen.getByText('Expiring soon')).toHaveClass('bg-warning');
+    expect(screen.getByText('Expired')).toHaveClass('bg-danger');
+  });
+
+  it('formats quantities without adding them to the copied text', async () => {
+    const stocked = { ...milk, currentQuantity: 500, currentUnit: 'GRAMS' };
+    serve([stocked]);
+    const user = userEvent.setup();
+    renderApp('/shopping');
+    expect(await screen.findByText('500 g')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy as text' }));
+    expect(await navigator.clipboard.readText()).toBe('Dairy\n- Milk (Low stock)');
   });
 
   it('persists checks per user and excludes checked from copy', async () => {

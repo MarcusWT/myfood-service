@@ -1,5 +1,5 @@
 import { Category } from './value-objects.js';
-import { FoodItem, isLowStock } from './food-item.js';
+import { FoodItem, expiryThreshold, isExpired, isLowStock } from './food-item.js';
 
 export interface ShoppingItem {
   name: string;
@@ -28,14 +28,13 @@ export function buildShoppingSummary(
   now: Date = new Date(),
   withinDays: number = DEFAULT_SHOPPING_EXPIRING_WITHIN_DAYS,
 ): ShoppingSummary {
-  const threshold = new Date(now);
-  threshold.setDate(threshold.getDate() + withinDays);
+  const threshold = expiryThreshold(now, withinDays);
 
   const shoppingItems: ShoppingItem[] = items
     .filter((item) => item.bestBefore <= threshold || isLowStock(item))
     .map((item) => {
       const reason: ShoppingItem['reason'] =
-        item.bestBefore < now
+        isExpired(item, now)
           ? 'EXPIRED'
           : item.bestBefore <= threshold
             ? 'EXPIRING_SOON'

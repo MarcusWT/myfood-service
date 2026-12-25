@@ -6,13 +6,25 @@ import { LOCATIONS, type Location } from '@/inventory/constants';
 export type ShoppingSummary = components['schemas']['ShoppingSummary'];
 export type ShoppingEntry = ShoppingSummary['byCategory'][string][number];
 
-export function useAlerts(withinDays: number) {
+/** Without `withinDays` the server applies the user's saved window. */
+export function useAlerts(withinDays?: number) {
   return useQuery({
-    queryKey: ['alerts', withinDays],
+    queryKey: ['alerts', withinDays ?? null],
     queryFn: async () => {
       const { data } = await api.GET('/alerts/expiry', { params: { query: { withinDays } } });
       if (!data) throw new Error('Empty alerts response');
       return data;
+    },
+  });
+}
+
+export function useAlertWindow() {
+  return useQuery({
+    queryKey: ['alert-window'],
+    queryFn: async () => {
+      const { data } = await api.GET('/alerts/window');
+      if (!data) throw new Error('Empty alert window response');
+      return data.withinDays;
     },
   });
 }

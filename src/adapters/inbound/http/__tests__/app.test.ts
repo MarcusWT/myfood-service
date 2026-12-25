@@ -104,7 +104,7 @@ describe('App (cross-cutting)', () => {
         updateItem: vi.fn(),
         removeItem: vi.fn(),
       };
-      const noopExpiryAlertService: ExpiryAlertServicePort = { getAlerts: vi.fn() };
+      const noopExpiryAlertService: ExpiryAlertServicePort = { getAlerts: vi.fn(), getWindowDays: vi.fn() };
       const noopRecipeService: RecipeServicePort = { getSuggestions: vi.fn() };
       const noopShoppingSummaryService: ShoppingSummaryServicePort = { getSummary: vi.fn() };
       const authService = new AuthService(

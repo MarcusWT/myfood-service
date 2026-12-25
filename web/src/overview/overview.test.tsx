@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, delay } from 'msw';
 import { server } from '@/test/server';
 import { renderApp } from '@/test/render';
-import { API, makeItem } from '@/test/fixtures';
+import { API, daysFromToday, makeItem } from '@/test/fixtures';
 import { lowStockEntries } from './api';
 
 beforeEach(() => {
@@ -25,14 +25,43 @@ describe('alerts', () => {
       http.get(`${API}/alerts/expiry`, ({ request }) => {
         url = request.url;
         return HttpResponse.json([
-          { item: makeItem({ name: 'Yogurt' }), daysUntilExpiry: 2, status: 'WARNING' },
+          {
+            item: makeItem({ name: 'Yogurt', bestBefore: daysFromToday(2) }),
+            daysUntilExpiry: 2,
+            status: 'WARNING',
+          },
         ]);
       }),
     );
     renderApp('/alerts?withinDays=7');
     expect(await screen.findByText('Yogurt')).toBeInTheDocument();
-    expect(screen.getByText('Expires in 2d')).toBeInTheDocument();
+    expect(screen.getByText('Expires in 2 days')).toHaveClass('bg-warning');
+    expect(screen.getByText(/2 L/)).toBeInTheDocument();
     expect(url).toContain('withinDays=7');
+  });
+
+  it('colours badges by days remaining, not by server status', async () => {
+    server.use(
+      http.get(`${API}/alerts/expiry`, () =>
+        HttpResponse.json([
+          {
+            item: makeItem({ id: '1', bestBefore: daysFromToday(0) }),
+            daysUntilExpiry: 0,
+            status: 'CRITICAL',
+          },
+          {
+            item: makeItem({ id: '2', bestBefore: daysFromToday(10) }),
+            daysUntilExpiry: 10,
+            status: 'WARNING',
+          },
+        ]),
+      ),
+    );
+    renderApp('/alerts?withinDays=14');
+    expect(await screen.findByText('Expires today')).toHaveClass('bg-danger');
+    const later = screen.getByText('Expires in 10 days');
+    expect(later).not.toHaveClass('bg-warning');
+    expect(later).not.toHaveClass('bg-danger');
   });
 
   it('shows a loading status then the list', async () => {
@@ -40,7 +69,11 @@ describe('alerts', () => {
       http.get(`${API}/alerts/expiry`, async () => {
         await delay(50);
         return HttpResponse.json([
-          { item: makeItem({ name: 'Yogurt' }), daysUntilExpiry: 2, status: 'WARNING' },
+          {
+            item: makeItem({ name: 'Yogurt', bestBefore: daysFromToday(2) }),
+            daysUntilExpiry: 2,
+            status: 'WARNING',
+          },
         ]);
       }),
     );
@@ -55,6 +88,72 @@ describe('alerts', () => {
     renderApp('/alerts?withinDays=7');
     expect(await screen.findByText('Nothing is expiring')).toBeInTheDocument();
     expect(screen.getByText('No items expire within 7 days.')).toBeInTheDocument();
+  });
+});
+
+describe('alert window', () => {
+  function capture(saved?: number) {
+    const urls: URL[] = [];
+    server.use(
+      http.get(`${API}/alerts/expiry`, ({ request }) => {
+        urls.push(new URL(request.url));
+        return HttpResponse.json([
+          {
+            item: makeItem({ name: 'Yogurt', bestBefore: daysFromToday(2) }),
+            daysUntilExpiry: 2,
+            status: 'WARNING',
+          },
+        ]);
+      }),
+      http.get(`${API}/food-items`, () =>
+        HttpResponse.json({ data: [], total: 0, page: 1, limit: 1 }),
+      ),
+      http.get(`${API}/shopping/summary`, () => HttpResponse.json(summary())),
+    );
+    if (saved !== undefined)
+      server.use(http.get(`${API}/alerts/window`, () => HttpResponse.json({ withinDays: saved })));
+    return urls;
+  }
+
+  it('omits withinDays and labels the dashboard with the saved window', async () => {
+    const urls = capture(5);
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: /Expiring within 5 days/ })).toBeInTheDocument();
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0));
+    expect(urls.every((u) => !u.searchParams.has('withinDays'))).toBe(true);
+  });
+
+  it('selects the saved window on the alerts page, and returns to it', async () => {
+    const urls = capture(5);
+    renderApp('/alerts');
+    const select = await screen.findByRole('combobox', { name: 'Expiring within' });
+    await waitFor(() => expect(select).toHaveValue('5'));
+    expect(urls[0]!.searchParams.has('withinDays')).toBe(false);
+    await userEvent.selectOptions(select, '14');
+    await waitFor(() => expect(urls.at(-1)!.searchParams.get('withinDays')).toBe('14'));
+    expect(select).toHaveValue('14');
+    const count = urls.length;
+    await userEvent.selectOptions(select, '5');
+    await waitFor(() => expect(select).toHaveValue('5'));
+    expect(urls.slice(count).every((u) => !u.searchParams.has('withinDays'))).toBe(true);
+  });
+
+  it('ignores an invalid URL value', async () => {
+    const urls = capture();
+    renderApp('/alerts?withinDays=abc');
+    const select = await screen.findByRole('combobox', { name: 'Expiring within' });
+    await waitFor(() => expect(select).toHaveValue('7'));
+    expect(urls[0]!.searchParams.has('withinDays')).toBe(false);
+  });
+
+  it('still lists alerts when the window request fails', async () => {
+    capture();
+    server.use(
+      http.get(`${API}/alerts/window`, () => HttpResponse.json({ error: 'x' }, { status: 500 })),
+    );
+    renderApp('/alerts');
+    expect(await screen.findByText('Yogurt')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Expiring within' })).toHaveValue('');
   });
 });
 
@@ -103,7 +202,13 @@ describe('dashboard', () => {
 
   it('lists only LOW_STOCK entries, capped at 5, and links alerts to inventory', async () => {
     handlers({
-      alerts: [{ item: makeItem({ name: 'Mi lk' }), daysUntilExpiry: 1, status: 'CRITICAL' }],
+      alerts: [
+        {
+          item: makeItem({ name: 'Mi lk', bestBefore: daysFromToday(1) }),
+          daysUntilExpiry: 1,
+          status: 'CRITICAL',
+        },
+      ],
       shopping: summary(
         {
           DAIRY: [
@@ -117,6 +222,7 @@ describe('dashboard', () => {
     });
     renderApp('/');
     expect(await screen.findByText('Butter')).toBeInTheDocument();
+    expect(await screen.findByText('Expires tomorrow')).toHaveClass('bg-warning');
     expect(screen.queryByText('Old')).toBeNull();
     expect(screen.queryByText('e')).toBeNull();
     expect(screen.getByRole('link', { name: /See all 6/ })).toHaveAttribute('href', '/shopping');
@@ -169,6 +275,32 @@ describe('dashboard', () => {
     await waitFor(() => expect(fridge).toHaveTextContent('2'));
     expect(screen.getByRole('link', { name: /Pantry/ })).toHaveTextContent('3');
     expect(screen.getByRole('link', { name: /Freezer/ })).toHaveTextContent('–');
+  });
+
+  it('has no duplicate nav buttons but keeps every destination reachable', async () => {
+    handlers();
+    renderApp('/');
+    await screen.findByText('Nothing expiring soon');
+    for (const name of ['View alerts', 'Shopping list', 'Recipe ideas'])
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    expect(screen.getByRole('link', { name: /Expiring within/ })).toHaveAttribute(
+      'href',
+      '/alerts',
+    );
+    expect(screen.getByRole('link', { name: /To buy/ })).toHaveAttribute('href', '/shopping');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Recipes' })).toHaveAttribute('href', '/recipes');
+  });
+
+  it('formats low-stock quantities', async () => {
+    handlers({
+      shopping: summary(
+        { DAIRY: [{ ...entry('Butter'), currentQuantity: 1, currentUnit: 'UNITS' }] },
+        1,
+      ),
+    });
+    renderApp('/');
+    expect(await screen.findByText('1 unit')).toBeInTheDocument();
   });
 
   it('opens the add item dialog', async () => {
